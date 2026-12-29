@@ -1,0 +1,26 @@
+[
+  {
+    "sha256": "834216d02ec850e8ba8b0dddd82eba992421d9844a54dd9c1a65510d1e622208",
+    "asset": "kikita-wow-who-filter.zip",
+    "folder": "KikitaWoWWhoFilter",
+    "version": "1.2.0"
+  },
+  {
+    "sha256": "15ab36f84f803bda10a07d35ca0a72a226003e4be0fcd616721711fe870842ce",
+    "asset": "kikita-wow-inventory.zip",
+    "folder": "KikitaWoWInventory",
+    "version": "2.1.0"
+  },
+  {
+    "sha256": "16faf351028a51f3f7424efaf9ca189d06e00419071f97aa613dd45a8a84b5ad",
+    "asset": "kikita-wow-addon-center.zip",
+    "folder": "KikitaWoWAddonCenter",
+    "version": "1.0.0"
+  },
+  {
+    "sha256": "ea10349d200c98c31b3aaf030ab0ddc0c9638d329dd7650d56882e6b4e1aeea9",
+    "asset": "KikitaWoWVoice.exe",
+    "folder": "KikitaWoWVoiceInput",
+    "version": "0.2.2"
+  }
+]
