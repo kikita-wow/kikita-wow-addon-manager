@@ -97,11 +97,10 @@ impl Row {
         if self.release.as_ref().is_some_and(|r| r.bundled.is_some()) {
             format!(
                 "{state} · встроенная сборка{}",
-                if self.network_note.is_some() {
-                    "; GitHub недоступен"
-                } else {
-                    ""
-                }
+                self.network_note
+                    .as_ref()
+                    .map(|note| format!("; {note}"))
+                    .unwrap_or_default()
             )
         } else {
             state
