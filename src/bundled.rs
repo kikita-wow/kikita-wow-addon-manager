@@ -3,18 +3,18 @@ use crate::Release;
 pub fn release(folder: &str) -> Option<Release> {
     let (version, digest, bytes): (&str, &str, &'static [u8]) = match folder {
         "KikitaWoWWhoFilter" => (
-            "1.2.0",
-            "834216d02ec850e8ba8b0dddd82eba992421d9844a54dd9c1a65510d1e622208",
+            "0.1.0",
+            "b2390c8113048e4da42251c642756108007c0360830697b218b03ccb80162023",
             include_bytes!("../bundled/kikita-wow-who-filter.zip"),
         ),
         "KikitaWoWInventory" => (
-            "2.1.0",
-            "15ab36f84f803bda10a07d35ca0a72a226003e4be0fcd616721711fe870842ce",
+            "0.1.0",
+            "e81f1a75a0a75560e307c481d384dc713f52f9e895a621ec33006d56236bb2cc",
             include_bytes!("../bundled/kikita-wow-inventory.zip"),
         ),
         "KikitaWoWAddonCenter" => (
-            "1.0.0",
-            "16faf351028a51f3f7424efaf9ca189d06e00419071f97aa613dd45a8a84b5ad",
+            "0.1.0",
+            "6b2b99ed316f493ba5f4f91127e8d11684b3192ab863adc8130be673d8501829",
             include_bytes!("../bundled/kikita-wow-addon-center.zip"),
         ),
         "KikitaWoWVoiceInput" => (

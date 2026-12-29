@@ -125,13 +125,13 @@ fn agent() -> ureq::Agent {
 pub fn latest(addon: &Addon) -> Res<Release> {
     let mut response = agent()
         .get(format!(
-            "https://api.github.com/repos/{}/releases/latest",
+            "https://api.github.com/repos/{}/releases?per_page=20",
             addon.repo
         ))
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| match e {
-            ureq::Error::StatusCode(404) => "Репозиторий или релиз пока недоступен".to_string(),
+            ureq::Error::StatusCode(404) => "Репозиторий не найден или недоступен".to_string(),
             ureq::Error::StatusCode(403 | 429) => {
                 "Лимит GitHub API. Повторите проверку позже".to_string()
             }
@@ -145,6 +145,20 @@ pub fn latest(addon: &Addon) -> Res<Release> {
         .read_to_string(&mut text)
         .map_err(|e| e.to_string())?;
     let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    release_from_list(addon, &json)
+}
+fn release_from_list(addon: &Addon, json: &serde_json::Value) -> Res<Release> {
+    // This beta manager intentionally includes published prereleases. Drafts
+    // never participate, regardless of the token/account used for the request.
+    let json = json
+        .as_array()
+        .ok_or("Неверный список релизов GitHub")?
+        .iter()
+        .filter(|r| r["draft"] == false)
+        .filter_map(|r| version(r["tag_name"].as_str()?).map(|v| (v, r)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, r)| r)
+        .ok_or("Опубликованных сборок пока нет")?;
     let tag = json["tag_name"].as_str().ok_or("В релизе нет версии")?;
     version(tag).ok_or("Неподдерживаемый номер версии релиза")?;
     let asset = json["assets"]
@@ -574,6 +588,26 @@ pub fn game_running() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn beta_releases_are_found_and_drafts_ignored() {
+        let addon = catalog().remove(1);
+        let make = |tag: &str, draft: bool, beta: bool| {
+            serde_json::json!({
+                "tag_name":tag,"draft":draft,"prerelease":beta,
+                "assets":[{"name":addon.asset,"digest":format!("sha256:{}","a".repeat(64)),
+                    "browser_download_url":format!("https://github.com/{}/releases/download/{}/{}",addon.repo,tag,addon.asset)}]
+            })
+        };
+        let list = serde_json::json!([
+            make("v9.0.0", true, true),
+            make("v0.1.0", false, true),
+            make("v0.0.9", false, false)
+        ]);
+        assert_eq!(release_from_list(&addon, &list).unwrap().version, "0.1.0");
+        assert!(release_from_list(&addon, &serde_json::json!([])).is_err());
+        let invalid = serde_json::json!([make("v0.1.0", true, true)]);
+        assert!(release_from_list(&addon, &invalid).is_err());
+    }
     fn temp() -> PathBuf {
         static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let p = std::env::temp_dir().join(format!(
