@@ -231,8 +231,27 @@ mod ui {
             let _ = tx.send(Event::Done(results.join("\r\n")));
         });
     }
+    fn button_command(w: WPARAM, l: LPARAM) -> Option<usize> {
+        if l.0 == 0 || w.0 >> 16 != BN_CLICKED as usize {
+            return None;
+        }
+        match w.0 & 0xffff {
+            id @ (11..=13 | 100..=103) => Some(id),
+            _ => None,
+        }
+    }
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-        if msg == WM_COMMAND && w.0 & 0xffff == 11 {
+        // WM_SETTEXT on EDIT synchronously re-enters this callback. Ignore
+        // non-button notifications BEFORE borrowing state, even unknown IDs.
+        let command = if msg == WM_COMMAND {
+            match button_command(w, l) {
+                Some(id) => Some(id),
+                None => return LRESULT(0),
+            }
+        } else {
+            None
+        };
+        if command == Some(11) {
             let busy = STATE.with(|cell| cell.borrow().as_ref().is_some_and(|s| s.busy));
             if !busy {
                 if let Some(game) = pick(hwnd) {
@@ -251,9 +270,9 @@ mod ui {
         }
         match msg {
             WM_COMMAND=>STATE.with(|cell|{if let Some(s)=cell.borrow_mut().as_mut() {
-                match w.0&0xffff {
+                match command.unwrap() {
                     12 if !s.busy=>check(s),13=>selected(s),
-                    id @ 100..=103 if !s.busy && w.0>>16==0=>{
+                    id @ 100..=103 if !s.busy=>{
                         let index=id-100;s.chosen[index]=!s.chosen[index];render(s);
                     },_=>{}
                 }
@@ -297,6 +316,92 @@ mod ui {
         }
         LRESULT(0)
     }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn edit_notification_does_not_reborrow_application_state() {
+            STATE.with(|cell| {
+                let _updating_path = cell.borrow_mut();
+                // WM_SETTEXT on the path edit sends this synchronously while
+                // the caller still owns the application state.
+                unsafe {
+                    proc(
+                        HWND::default(),
+                        WM_COMMAND,
+                        WPARAM(10 | ((EN_CHANGE as usize) << 16)),
+                        LPARAM(1),
+                    );
+                }
+            });
+        }
+
+        #[test]
+        fn only_button_clicks_enter_command_handlers() {
+            assert_eq!(button_command(WPARAM(12), LPARAM(1)), Some(12));
+            assert_eq!(button_command(WPARAM(100), LPARAM(1)), Some(100));
+            assert_eq!(button_command(WPARAM(12), LPARAM(0)), None);
+            assert_eq!(button_command(WPARAM(10), LPARAM(1)), None);
+            assert_eq!(
+                button_command(WPARAM(12 | ((BN_KILLFOCUS as usize) << 16)), LPARAM(1)),
+                None
+            );
+        }
+
+        #[test]
+        fn real_edit_update_survives_synchronous_notifications() {
+            unsafe {
+                let module = HINSTANCE(GetModuleHandleW(None).unwrap().0);
+                let name = w!("KikitaManagerEditRegression");
+                let class = WNDCLASSW {
+                    lpfnWndProc: Some(proc),
+                    hInstance: module,
+                    lpszClassName: name,
+                    ..Default::default()
+                };
+                RegisterClassW(&class);
+                let parent = CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    name,
+                    w!("test"),
+                    WS_OVERLAPPED,
+                    0,
+                    0,
+                    320,
+                    100,
+                    None,
+                    None,
+                    Some(module),
+                    None,
+                )
+                .unwrap();
+                let edit = CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("EDIT"),
+                    w!(""),
+                    WS_CHILD | WINDOW_STYLE(ES_READONLY as u32),
+                    0,
+                    0,
+                    300,
+                    24,
+                    Some(parent),
+                    Some(HMENU(10 as _)),
+                    Some(module),
+                    None,
+                )
+                .unwrap();
+                STATE.with(|cell| {
+                    let _updating_path = cell.borrow_mut();
+                    SetWindowTextW(edit, w!("C:\\Test WoW")).unwrap();
+                    assert_eq!(GetWindowTextLengthW(edit), 11);
+                });
+                DestroyWindow(parent).unwrap();
+                UnregisterClassW(name, Some(module)).unwrap();
+            }
+        }
+    }
+
     pub fn run() {
         unsafe {
             if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
@@ -330,7 +435,10 @@ mod ui {
             let window = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 class,
-                w!("Kikita WoW Addon Manager"),
+                &HSTRING::from(format!(
+                    "Kikita WoW Addon Manager {} Beta",
+                    env!("CARGO_PKG_VERSION")
+                )),
                 WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
@@ -530,6 +638,27 @@ mod ui {
     }
 }
 fn main() {
+    std::panic::set_hook(Box::new(|error| {
+        use std::io::Write;
+        let path = std::env::current_exe()
+            .unwrap_or_default()
+            .with_file_name("KikitaWoWAddonManager.log");
+        let full = std::fs::metadata(&path).is_ok_and(|m| m.len() > 512 * 1024);
+        if let Ok(mut log) = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(!full)
+            .truncate(full)
+            .open(path)
+        {
+            let _ = writeln!(
+                log,
+                "version={} {error}\n{}",
+                env!("CARGO_PKG_VERSION"),
+                std::backtrace::Backtrace::force_capture()
+            );
+        }
+    }));
     #[cfg(windows)]
     ui::run();
 }
