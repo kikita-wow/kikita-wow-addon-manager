@@ -2,6 +2,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 #[cfg(windows)]
 mod ui {
+    mod desktop;
     use kikita_wow_addon_manager::{self as core, Row};
     use std::{
         cell::{Cell, RefCell},
@@ -25,6 +26,8 @@ mod ui {
         Done(String),
     }
     struct State {
+        views: desktop::Views,
+        addon_controls: Vec<HWND>,
         path: HWND,
         tab: HWND,
         status: HWND,
@@ -47,6 +50,29 @@ mod ui {
         let _ = SetWindowTextW(hwnd, &HSTRING::from(text));
     }
     unsafe fn child(
+        parent: HWND,
+        class: PCWSTR,
+        text: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        id: isize,
+        style: u32,
+    ) -> HWND {
+        raw_child(
+            parent,
+            class,
+            text,
+            x,
+            if y >= 80 { y + 42 } else { y },
+            width,
+            height,
+            id,
+            style,
+        )
+    }
+    unsafe fn raw_child(
         parent: HWND,
         class: PCWSTR,
         text: &str,
@@ -128,8 +154,8 @@ mod ui {
         for (i, row) in s.rows.iter().enumerate() {
             let visible = row.installed.is_some() == s.updating;
             if visible {
-                let _ = MoveWindow(s.boxes[i], 44, 181 + position * 64, 680, 25, false);
-                let _ = MoveWindow(s.labels[i], 66, 208 + position * 64, 664, 31, false);
+                let _ = MoveWindow(s.boxes[i], 44, 223 + position * 64, 680, 25, false);
+                let _ = MoveWindow(s.labels[i], 66, 250 + position * 64, 664, 31, false);
                 position += 1;
             }
             let _ = ShowWindow(s.boxes[i], if visible { SW_SHOW } else { SW_HIDE });
@@ -172,6 +198,7 @@ mod ui {
                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW,
             );
         }
+        s.views.visibility(&s.addon_controls);
     }
     unsafe fn check(s: &mut State) {
         if let Err(error) = core::validate_game(&s.game) {
@@ -236,7 +263,7 @@ mod ui {
             return None;
         }
         match w.0 & 0xffff {
-            id @ (11..=13 | 100..=103) => Some(id),
+            id @ (11..=13 | 20..=22 | 30..=32 | 40..=43 | 100..=104) => Some(id),
             _ => None,
         }
     }
@@ -252,13 +279,18 @@ mod ui {
             None
         };
         if command == Some(11) {
-            let busy = STATE.with(|cell| cell.borrow().as_ref().is_some_and(|s| s.busy));
+            let busy = STATE.with(|cell| {
+                cell.borrow()
+                    .as_ref()
+                    .is_some_and(|s| s.busy || s.views.busy() || s.views.voice_active())
+            });
             if !busy {
                 if let Some(game) = pick(hwnd) {
                     STATE.with(|cell| {
                         if let Some(s) = cell.borrow_mut().as_mut() {
                             s.game = game;
                             set(s.path, &s.game.display().to_string());
+                            s.views.set_game(&s.game);
                             let json = serde_json::json!({"game":s.game});
                             let _ = std::fs::write(config_path(), json.to_string());
                             check(s);
@@ -270,9 +302,10 @@ mod ui {
         }
         match msg {
             WM_COMMAND=>STATE.with(|cell|{if let Some(s)=cell.borrow_mut().as_mut() {
+                if s.views.handle(command.unwrap(), &s.game) { render(s); return; }
                 match command.unwrap() {
                     12 if !s.busy=>check(s),13=>selected(s),
-                    id @ 100..=103 if !s.busy=>{
+                    id @ 100..=104 if !s.busy=>{
                         let index=id-100;s.chosen[index]=!s.chosen[index];render(s);
                     },_=>{}
                 }
@@ -287,6 +320,8 @@ mod ui {
                 }});}
             },
             WM_TIMER=>STATE.with(|cell|{if let Some(s)=cell.borrow_mut().as_mut() {
+                if s.views.poll() { render(s); }
+                if s.views.closed() { let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)); }
                 let events:Vec<_>=s.rx.as_ref().map(|rx|rx.try_iter().collect()).unwrap_or_default();
                 for event in events {match event {
                     Event::Rows(rows)=>{
@@ -299,9 +334,10 @@ mod ui {
                 }}
             }}),
             WM_CLOSE=>{
-                let busy=STATE.with(|cell|cell.borrow().as_ref().is_some_and(|s|s.installing && s.busy));
+                let (busy, closed)=STATE.with(|cell|cell.borrow().as_ref().map_or((false,true),|s|(s.installing && s.busy || s.views.module_busy(),s.views.closed())));
                 if busy {STATE.with(|cell|if let Some(s)=cell.borrow().as_ref(){set(s.status,"Дождитесь завершения текущей операции.");});}
-                else {let _=DestroyWindow(hwnd);}
+                else if closed {let _=DestroyWindow(hwnd);}
+                else {STATE.with(|cell|if let Some(s)=cell.borrow_mut().as_mut(){s.views.begin_close();render(s);});}
             },
             WM_DESTROY=>{let _=KillTimer(Some(hwnd),1);STATE.with(|cell|*cell.borrow_mut()=None);PostQuitMessage(0);},
             WM_CTLCOLORSTATIC|WM_CTLCOLORBTN=>{
@@ -435,32 +471,19 @@ mod ui {
             let window = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 class,
-                &HSTRING::from(format!(
-                    "Kikita WoW Addon Manager {} Beta",
-                    env!("CARGO_PKG_VERSION")
-                )),
+                &HSTRING::from(format!("Kikita WoW {} Beta", env!("CARGO_PKG_VERSION"))),
                 WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
                 800,
-                720,
+                780,
                 None,
                 None,
                 Some(module),
                 None,
             )
             .unwrap();
-            let heading = child(
-                window,
-                w!("STATIC"),
-                "Kikita WoW Addon Manager",
-                24,
-                20,
-                550,
-                26,
-                0,
-                0,
-            );
+            let heading = child(window, w!("STATIC"), "Kikita WoW", 24, 20, 550, 26, 0, 0);
             SendMessageW(
                 heading,
                 WM_SETFONT,
@@ -470,7 +493,7 @@ mod ui {
             child(
                 window,
                 w!("STATIC"),
-                "Портативный установщик и обновление аддонов · WoW 3.3.5a",
+                "Аддоны и настольные модули · WoW 3.3.5a",
                 24,
                 49,
                 700,
@@ -509,7 +532,7 @@ mod ui {
                 134,
                 732,
                 326,
-                20,
+                19,
                 WS_TABSTOP.0,
             );
             for (index, title) in ["Установить", "Обновить"].iter().enumerate() {
@@ -553,10 +576,10 @@ mod ui {
                     0,
                 ));
             }
-            child(
+            let footer = child(
                 window,
                 w!("STATIC"),
-                "Выберите нужные аддоны. Voice Input установит также программу распознавания.\r\nНастройки персонажей сохраняются. Новые версии проверяются на GitHub.",
+                "Выберите нужные аддоны. Настройки персонажей сохраняются.\r\nНовые версии проверяются на GitHub.",
                 24,
                 475,
                 732,
@@ -597,8 +620,15 @@ mod ui {
                 0,
                 0,
             );
+            let views = desktop::Views::new(window, status);
+            views.set_game(&game);
+            let mut addon_controls = vec![path, browse, tab, footer, refresh, action];
+            addon_controls.extend(boxes.iter().copied());
+            addon_controls.extend(labels.iter().copied());
             STATE.with(|cell| {
                 *cell.borrow_mut() = Some(State {
+                    views,
+                    addon_controls,
                     path,
                     tab,
                     status,

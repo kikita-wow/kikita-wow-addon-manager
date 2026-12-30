@@ -4,8 +4,8 @@
     "repo": "kikita-wow/kikita-wow-voice-input",
     "folder": "KikitaWoWVoiceInput",
     "toc": "KikitaWoWVoiceInput.toc",
-    "kind": "voice",
-    "asset": "KikitaWoWVoice.exe"
+    "kind": "addon",
+    "asset": "kikita-wow-voice-input.zip"
   },
   {
     "name": "Kikita WoW Who Filter",

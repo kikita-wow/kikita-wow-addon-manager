@@ -8,6 +8,9 @@ use std::{
 };
 pub type Res<T> = Result<T, String>;
 mod bundled;
+mod module_bundle;
+pub mod modules;
+mod voice_state;
 const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
 const MAX_UNPACKED: u64 = 32 * 1024 * 1024;
 
@@ -435,27 +438,10 @@ fn stamp() -> u128 {
         .unwrap_or_default()
         .as_millis()
 }
-fn copy_tree(from: &Path, to: &Path) -> Res<()> {
-    if has_link(from) {
-        return Err("Резервная копия: ссылки в папке запрещены".into());
-    }
-    fs::create_dir_all(to).map_err(|e| e.to_string())?;
-    for item in fs::read_dir(from).map_err(|e| e.to_string())? {
-        let item = item.map_err(|e| e.to_string())?;
-        let path = item.path();
-        let dest = to.join(item.file_name());
-        if has_link(&path) {
-            return Err("Резервная копия: ссылки в папке запрещены".into());
-        }
-        if path.is_dir() {
-            copy_tree(&path, &dest)?;
-        } else {
-            fs::copy(path, dest).map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
-}
 pub fn install(game: &Path, row: &Row, progress: impl Fn(String)) -> Res<()> {
+    if row.addon.kind != "addon" {
+        return Err("Неизвестный тип пакета".into());
+    }
     validate_game(game)?;
     if game_running() {
         return Err("Закройте World of Warcraft перед установкой".into());
@@ -484,64 +470,24 @@ pub fn install(game: &Path, row: &Row, progress: impl Fn(String)) -> Res<()> {
         if installed(game, &row.addon) != row.installed {
             return Err("Аддон изменился после проверки. Обновите список.".into());
         }
-        if row.addon.kind == "voice" {
-            let backups = interface.join(".KikitaBackups");
-            if has_link(&backups) {
-                return Err("Папка резервных копий содержит ссылку".into());
-            }
-            let backup = backups.join(format!("VoiceInput-{id}"));
-            fs::create_dir_all(&backup).map_err(|e| e.to_string())?;
-            if target.exists() {
-                copy_tree(&target, &backup.join("addon"))?;
-            }
-            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-                let program = PathBuf::from(local).join("KikitaWoWVoice");
-                for name in ["KikitaWoWVoice.exe", "config.json"] {
-                    let source = program.join(name);
-                    if source.is_file() {
-                        if has_link(&source) {
-                            return Err("Папка Voice содержит ссылку".into());
-                        }
-                        fs::create_dir_all(backup.join("program")).map_err(|e| e.to_string())?;
-                        fs::copy(source, backup.join("program").join(name))
-                            .map_err(|e| e.to_string())?;
-                    }
-                }
-            }
-            let exe = workspace.join("KikitaWoWVoice.exe");
-            fs::rename(&downloaded, &exe).map_err(|e| e.to_string())?;
-            progress("Устанавливаю Voice Input и модель распознавания…".into());
-            let code = std::process::Command::new(&exe)
-                .arg("--managed-install")
-                .arg(game)
-                .status()
-                .map_err(|e| format!("Запуск установщика Voice Input: {e}"))?;
-            if !code.success() {
-                return Err(format!(
-                    "Ошибка установки Voice Input. Резервная копия прежних файлов: {}",
-                    backup.display()
-                ));
-            }
-            if installed(game, &row.addon).as_deref() != Some(&release.version) {
-                return Err("Voice не установлен в выбранную папку игры. Проверьте выбор папки в установщике Voice.".into());
-            }
-        } else {
-            let staged = unpack(
-                &downloaded,
-                &workspace.join("unpacked"),
-                &row.addon,
-                &release.version,
-            )?;
-            let backups = interface.join(".KikitaBackups");
-            if has_link(&backups) {
-                return Err("Папка резервных копий содержит ссылку".into());
-            }
-            fs::create_dir_all(&backups).map_err(|e| e.to_string())?;
-            let backup = backups.join(format!("{}-{id}", row.addon.folder));
-            swap(&staged, &target, &backup)?;
-            if backup.exists() {
-                progress(format!("Резервная копия: {}", backup.display()));
-            }
+        let staged = unpack(
+            &downloaded,
+            &workspace.join("unpacked"),
+            &row.addon,
+            &release.version,
+        )?;
+        if row.addon.folder == "KikitaWoWVoiceInput" && target.exists() {
+            voice_state::preserve(&target.join("State.lua"), &staged.join("State.lua"))?;
+        }
+        let backups = interface.join(".KikitaBackups");
+        if has_link(&backups) {
+            return Err("Папка резервных копий содержит ссылку".into());
+        }
+        fs::create_dir_all(&backups).map_err(|e| e.to_string())?;
+        let backup = backups.join(format!("{}-{id}", row.addon.folder));
+        swap(&staged, &target, &backup)?;
+        if backup.exists() {
+            progress(format!("Резервная копия: {}", backup.display()));
         }
         Ok(())
     })();
@@ -718,10 +664,6 @@ mod tests {
                 .expect("each catalog item must have a bundled build");
             let downloaded = root.join(&row.addon.asset);
             download(release, &downloaded, &|_| {}).unwrap();
-            if row.addon.kind == "voice" {
-                assert!(release.bundled.unwrap().starts_with(b"MZ"));
-                continue;
-            }
             let staged = unpack(
                 &downloaded,
                 &root.join(format!("stage-{}", row.addon.folder)),

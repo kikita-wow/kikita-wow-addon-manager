@@ -1,0 +1,2 @@
+# Хеши vendor/voice считаются по исходным байтам.
+vendor/voice/** -text

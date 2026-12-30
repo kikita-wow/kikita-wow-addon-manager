@@ -267,14 +267,28 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "kikita-wow-addon-manager"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
+ "kikita-wow-voice-input",
  "serde",
  "serde_json",
  "sha2",
  "ureq",
  "windows",
  "winresource",
+ "zip",
+]
+
+[[package]]
+name = "kikita-wow-voice-input"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tinyasr",
+ "ureq",
+ "windows",
  "zip",
 ]
 
@@ -583,6 +597,11 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
+source = "git+https://github.com/dkaraush/tinyasr?rev=39021c5372df3d311c9968583c60331e03ab097b#39021c5372df3d311c9968583c60331e03ab097b"
 
 [[package]]
 name = "toml"

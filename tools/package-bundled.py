@@ -14,14 +14,8 @@ manifest = []
 for item in catalog:
     repo = repos / item["repo"].split("/")[-1]
     output = manager / "bundled" / item["asset"]
-    if item["kind"] == "voice":
-        executable = repo / "target/release/KikitaWoWVoice.exe"
-        if not executable.is_file():
-            raise SystemExit("Build Voice with cargo build --release --locked first")
-        shutil.copyfile(executable, output)
-        version = tomllib.loads((repo / "Cargo.toml").read_text(encoding="utf-8-sig"))["package"]["version"]
-    else:
-        source = repo / item["folder"]
+    if item["kind"] == "addon":
+        source = (repo / "addon" if item["folder"] == "KikitaWoWVoiceInput" else repo) / item["folder"]
         if not source.is_dir():
             source = repo
         toc = (source / item["toc"]).read_text(encoding="utf-8-sig")
