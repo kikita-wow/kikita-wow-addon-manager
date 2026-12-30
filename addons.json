@@ -1,6 +1,42 @@
 [
-  {"name":"Kikita WoW Voice Input","repo":"kikita-wow/kikita-wow-voice-input","folder":"KikitaWoWVoiceInput","toc":"KikitaWoWVoiceInput.toc","kind":"voice","asset":"KikitaWoWVoice.exe"},
-  {"name":"Kikita WoW Who Filter","repo":"kikita-wow/kikita-wow-who-filter","folder":"KikitaWoWWhoFilter","toc":"KikitaWoWWhoFilter.toc","kind":"addon","asset":"kikita-wow-who-filter.zip"},
-  {"name":"Kikita WoW Inventory","repo":"kikita-wow/kikita-wow-inventory","folder":"KikitaWoWInventory","toc":"KikitaWoWInventory.toc","kind":"addon","asset":"kikita-wow-inventory.zip"},
-  {"name":"Kikita WoW Addon Center","repo":"kikita-wow/kikita-wow-addon-center","folder":"KikitaWoWAddonCenter","toc":"KikitaWoWAddonCenter.toc","kind":"addon","asset":"kikita-wow-addon-center.zip"}
+  {
+    "name": "Kikita WoW Voice Input",
+    "repo": "kikita-wow/kikita-wow-voice-input",
+    "folder": "KikitaWoWVoiceInput",
+    "toc": "KikitaWoWVoiceInput.toc",
+    "kind": "voice",
+    "asset": "KikitaWoWVoice.exe"
+  },
+  {
+    "name": "Kikita WoW Who Filter",
+    "repo": "kikita-wow/kikita-wow-who-filter",
+    "folder": "KikitaWoWWhoFilter",
+    "toc": "KikitaWoWWhoFilter.toc",
+    "kind": "addon",
+    "asset": "kikita-wow-who-filter.zip"
+  },
+  {
+    "name": "Kikita WoW Inventory",
+    "repo": "kikita-wow/kikita-wow-inventory",
+    "folder": "KikitaWoWInventory",
+    "toc": "KikitaWoWInventory.toc",
+    "kind": "addon",
+    "asset": "kikita-wow-inventory.zip"
+  },
+  {
+    "name": "Kikita WoW Addon Center",
+    "repo": "kikita-wow/kikita-wow-addon-center",
+    "folder": "KikitaWoWAddonCenter",
+    "toc": "KikitaWoWAddonCenter.toc",
+    "kind": "addon",
+    "asset": "kikita-wow-addon-center.zip"
+  },
+  {
+    "name": "Kikita WoW UI",
+    "repo": "kikita-wow/kikita-wow-ui",
+    "folder": "KikitaWoWUI",
+    "toc": "KikitaWoWUI.toc",
+    "kind": "addon",
+    "asset": "kikita-wow-ui.zip"
+  }
 ]
