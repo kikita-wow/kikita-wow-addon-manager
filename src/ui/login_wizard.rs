@@ -494,11 +494,9 @@ fn point(hwnd: HWND, f: &runtime::CalibrationFrame, l: LPARAM) -> Option<(u32, u
     unsafe {
         let _ = GetClientRect(hwnd, &mut c);
     }
-    let (x, y, w, h) = viewport(
-        c,
-        f,
-        unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96) },
-    );
+    let (x, y, w, h) = viewport(c, f, unsafe {
+        windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96)
+    });
     let px = (l.0 as u16 as i16) as i32;
     let py = ((l.0 >> 16) as u16 as i16) as i32;
     if px < x || py < y || px >= x + w || py >= y + h {
