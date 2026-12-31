@@ -3,6 +3,8 @@
 #[cfg(windows)]
 mod ui {
     mod desktop;
+    mod layout;
+    mod theme;
     use kikita_wow_addon_manager::{self as core, Row};
     use std::{
         cell::{Cell, RefCell},
@@ -15,25 +17,42 @@ mod ui {
         Win32::{
             Foundation::*,
             Graphics::Gdi::*,
-            System::{Com::*, LibraryLoader::GetModuleHandleW},
-            UI::{Controls::*, Shell::*, WindowsAndMessaging::*},
+            System::{Com::*, LibraryLoader::GetModuleHandleW, SystemServices::*},
+            UI::{Controls::*, HiDpi::*, Shell::*, WindowsAndMessaging::*},
         },
-        core::{HSTRING, PCWSTR, w},
+        core::{BOOL, HSTRING, PCWSTR, w},
     };
     enum Event {
         Rows(Vec<Row>),
         Status(String),
         Done(String),
     }
+    fn voice_package_needed(row: &Row, ready: bool) -> bool {
+        row.addon.folder == "KikitaWoWVoiceInput"
+            && !ready
+            && row
+                .installed
+                .as_ref()
+                .is_some_and(|v| row.release.as_ref().is_some_and(|r| r.version == *v))
+    }
     struct State {
         views: desktop::Views,
         addon_controls: Vec<HWND>,
+        logo: HWND,
+        heading: HWND,
+        subtitle: HWND,
         path: HWND,
         tab: HWND,
         status: HWND,
         action: HWND,
         refresh: HWND,
         browse: HWND,
+        footer: HWND,
+        scrollbar: HWND,
+        dpi: u32,
+        width: i32,
+        height: i32,
+        offset: usize,
         boxes: Vec<HWND>,
         labels: Vec<HWND>,
         chosen: Vec<bool>,
@@ -49,6 +68,49 @@ mod ui {
     unsafe fn set(hwnd: HWND, text: &str) {
         let _ = SetWindowTextW(hwnd, &HSTRING::from(text));
     }
+    unsafe fn fonts(dpi: u32) -> (isize, isize) {
+        let mut font = LOGFONTW {
+            lfHeight: -layout::scale(15, dpi),
+            ..Default::default()
+        };
+        for (slot, code) in font.lfFaceName.iter_mut().zip("Segoe UI".encode_utf16()) {
+            *slot = code;
+        }
+        let body = CreateFontIndirectW(&font);
+        font.lfHeight = -layout::scale(23, dpi);
+        font.lfWeight = 700;
+        let title = CreateFontIndirectW(&font);
+        (body.0 as isize, title.0 as isize)
+    }
+    unsafe extern "system" fn child_font(hwnd: HWND, font: LPARAM) -> BOOL {
+        SendMessageW(
+            hwnd,
+            WM_SETFONT,
+            Some(WPARAM(font.0 as usize)),
+            Some(LPARAM(1)),
+        );
+        BOOL(1)
+    }
+    unsafe fn change_fonts(hwnd: HWND, heading: HWND, dpi: u32) {
+        let new = fonts(dpi);
+        let old = FONTS.with(|f| f.replace(new));
+        let _ = EnumChildWindows(Some(hwnd), Some(child_font), LPARAM(new.0));
+        SendMessageW(
+            heading,
+            WM_SETFONT,
+            Some(WPARAM(new.1 as usize)),
+            Some(LPARAM(1)),
+        );
+        for font in [old.0, old.1] {
+            if font != 0 {
+                let _ = DeleteObject(HGDIOBJ(font as _));
+            }
+        }
+    }
+    unsafe fn place(hwnd: HWND, dpi: u32, x: i32, y: i32, width: i32, height: i32) {
+        let s = |v| layout::scale(v, dpi);
+        let _ = MoveWindow(hwnd, s(x), s(y), s(width.max(1)), s(height.max(1)), false);
+    }
     unsafe fn child(
         parent: HWND,
         class: PCWSTR,
@@ -60,17 +122,7 @@ mod ui {
         id: isize,
         style: u32,
     ) -> HWND {
-        raw_child(
-            parent,
-            class,
-            text,
-            x,
-            if y >= 80 { y + 42 } else { y },
-            width,
-            height,
-            id,
-            style,
-        )
+        raw_child(parent, class, text, x, y, width, height, id, style)
     }
     unsafe fn raw_child(
         parent: HWND,
@@ -83,6 +135,11 @@ mod ui {
         id: isize,
         style: u32,
     ) -> HWND {
+        let style = if class.to_string().ok().as_deref() == Some("BUTTON") {
+            (style & !0xF) | BS_OWNERDRAW as u32
+        } else {
+            style
+        };
         let h = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
@@ -108,6 +165,10 @@ mod ui {
             .with_file_name("KikitaWoWAddonManager.json")
     }
     fn initial() -> PathBuf {
+        #[cfg(debug_assertions)]
+        if std::env::var_os("KIKITA_UI_SMOKE").is_some() {
+            return PathBuf::new();
+        }
         if let Ok(text) = std::fs::read_to_string(config_path()) {
             if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
                 if let Some(path) = json["game"].as_str() {
@@ -150,46 +211,99 @@ mod ui {
         result.ok()
     }
     unsafe fn render(s: &State) {
-        let mut position = 0;
+        let l = layout::Layout::new(s.width, s.height, s.rows.len());
+        let dpi = s.dpi;
+        let voice = s.views.is_voice();
+        let voice_ready = s.views.voice_ready();
+        place(s.logo, dpi, 24, 14, 42, 42);
+        place(s.heading, dpi, 78, 12, s.width - 102, 30);
+        place(s.subtitle, dpi, 78, 46, s.width - 102, 24);
+        s.views.layout(l, dpi);
+        place(s.path, dpi, 36, 132, s.width - 236, 30);
+        place(s.browse, dpi, s.width - 190, 130, 154, 34);
+        place(s.tab, dpi, 36, 172, s.width - 72, 24);
+        place(
+            s.scrollbar,
+            dpi,
+            s.width - 52,
+            layout::LIST_Y,
+            16,
+            l.list_height,
+        );
+        place(s.footer, dpi, 24, l.footer_y, s.width - 48, 26);
+        place(s.refresh, dpi, 24, l.footer_y + 32, 220, 36);
+        place(s.action, dpi, s.width - 286, l.footer_y + 32, 262, 36);
+        place(
+            s.status,
+            dpi,
+            24,
+            if voice {
+                s.height - 72
+            } else {
+                l.footer_y + 76
+            },
+            s.width - 48,
+            if voice { 60 } else { 52 },
+        );
+        let scale = |v| layout::scale(v, dpi);
+        theme::panel_bounds(RECT {
+            left: scale(24),
+            top: scale(120),
+            right: scale(s.width - 24),
+            bottom: scale(if voice { 380 } else { l.footer_y - 4 }),
+        });
+        for h in &s.addon_controls {
+            let _ = ShowWindow(*h, if voice { SW_HIDE } else { SW_SHOW });
+        }
+        let info = SCROLLINFO {
+            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_RANGE | SIF_PAGE | SIF_POS,
+            nMin: 0,
+            nMax: s.rows.len().saturating_sub(1) as i32,
+            nPage: l.page_rows as u32,
+            nPos: s.offset.min(l.max_offset) as i32,
+            ..Default::default()
+        };
+        SetScrollInfo(s.scrollbar, SB_CTL, &info, true);
+        let _ = ShowWindow(
+            s.scrollbar,
+            if !voice && l.max_offset > 0 {
+                SW_SHOW
+            } else {
+                SW_HIDE
+            },
+        );
         for (i, row) in s.rows.iter().enumerate() {
-            let visible = row.installed.is_some() == s.updating;
-            if visible {
-                let _ = MoveWindow(s.boxes[i], 44, 223 + position * 64, 680, 25, false);
-                let _ = MoveWindow(s.labels[i], 66, 250 + position * 64, 664, 31, false);
-                position += 1;
+            let y = l.row_y(i, s.offset);
+            let visible = !voice && y.is_some();
+            if let Some(y) = y {
+                place(s.boxes[i], dpi, 36, y, l.list_width(), 30);
+                place(s.labels[i], dpi, 74, y + 31, l.list_width() - 38, 23);
             }
             let _ = ShowWindow(s.boxes[i], if visible { SW_SHOW } else { SW_HIDE });
             let _ = ShowWindow(s.labels[i], if visible { SW_SHOW } else { SW_HIDE });
-            SendMessageW(
-                s.boxes[i],
-                BM_SETCHECK,
-                Some(WPARAM(if s.chosen[i] {
-                    BST_CHECKED.0
+            theme::checked(s.boxes[i], s.chosen[i]);
+            let needs_module = voice_package_needed(row, voice_ready);
+            let available = row.available() || needs_module;
+            let _ = EnableWindow(s.boxes[i], visible && available && !s.busy);
+            set(
+                s.labels[i],
+                &if needs_module && !row.available() {
+                    "Игровой аддон установлен · требуется настольный модуль или модель".into()
                 } else {
-                    BST_UNCHECKED.0
-                } as usize)),
-                None,
+                    row.status()
+                },
             );
-            let _ = EnableWindow(s.boxes[i], visible && row.available() && !s.busy);
-            set(s.labels[i], &row.status());
         }
         for control in [s.refresh, s.browse, s.tab] {
             let _ = EnableWindow(control, !s.busy);
         }
-        let selectable = s
-            .rows
-            .iter()
-            .enumerate()
-            .any(|(i, r)| r.installed.is_some() == s.updating && r.available() && s.chosen[i]);
+        let selectable =
+            s.rows.iter().enumerate().any(|(i, r)| {
+                (r.available() || voice_package_needed(r, voice_ready)) && s.chosen[i]
+            });
         let _ = EnableWindow(s.action, !s.busy && selectable);
-        set(
-            s.action,
-            if s.updating {
-                "Обновить выбранные"
-            } else {
-                "Установить выбранные"
-            },
-        );
+        set(s.action, "Установить выбранные");
         if let Ok(parent) = GetParent(s.tab) {
             let _ = RedrawWindow(
                 Some(parent),
@@ -198,7 +312,7 @@ mod ui {
                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW,
             );
         }
-        s.views.visibility(&s.addon_controls);
+        s.views.visibility();
     }
     unsafe fn check(s: &mut State) {
         if let Err(error) = core::validate_game(&s.game) {
@@ -221,11 +335,12 @@ mod ui {
         if s.busy {
             return;
         }
+        let ready = s.views.voice_ready();
         let rows: Vec<_> = s
             .rows
             .iter()
             .enumerate()
-            .filter(|(i, r)| r.installed.is_some() == s.updating && r.available() && s.chosen[*i])
+            .filter(|(i, r)| (r.available() || voice_package_needed(r, ready)) && s.chosen[*i])
             .map(|(_, r)| r.clone())
             .collect();
         if rows.is_empty() {
@@ -247,8 +362,37 @@ mod ui {
         thread::spawn(move || {
             let mut results = Vec::new();
             for row in rows {
-                let result = core::install(&game, &row, |message| {
+                let progress = |message| {
                     let _ = tx.send(Event::Status(message));
+                };
+                let result = (if row.available() {
+                    core::install(&game, &row, &progress)
+                } else {
+                    Ok(())
+                })
+                .and_then(|_| {
+                    if row.addon.folder == "KikitaWoWVoiceInput" {
+                        core::modules::root().and_then(|root| {
+                            core::modules::install(
+                                &root,
+                                &core::modules::voice_bundle(),
+                                || {
+                                    kikita_wow_voice_input::speech::install_model(&|done, total| {
+                                        if total > 0 {
+                                            progress(format!(
+                                                "Модель Voice: {}%",
+                                                done.saturating_mul(100) / total
+                                            ));
+                                        }
+                                    })
+                                },
+                                &progress,
+                            )
+                            .map(|_| ())
+                        })
+                    } else {
+                        Ok(())
+                    }
                 });
                 results.push(match result {
                     Ok(()) => format!("{}: готово", row.addon.name),
@@ -268,6 +412,19 @@ mod ui {
         }
     }
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if msg == WM_COMMAND && l.0 != 0 && (w.0 >> 16) == STN_CLICKED as usize {
+            let id = w.0 & 0xffff;
+            if (200..205).contains(&id) {
+                STATE.with(|cell| {
+                    if let Some(s) = cell.borrow().as_ref() {
+                        if let Some(row) = s.rows.get(id - 200) {
+                            set(s.status, &format!("{}\r\n{}", row.addon.name, row.status()));
+                        }
+                    }
+                });
+                return LRESULT(0);
+            }
+        }
         // WM_SETTEXT on EDIT synchronously re-enters this callback. Ignore
         // non-button notifications BEFORE borrowing state, even unknown IDs.
         let command = if msg == WM_COMMAND {
@@ -301,6 +458,73 @@ mod ui {
             return LRESULT(0);
         }
         match msg {
+            WM_GETMINMAXINFO => {
+                let dpi = GetDpiForWindow(hwnd).max(96);
+                let mut rect = RECT { left: 0, top: 0, right: layout::scale(layout::MIN_WIDTH, dpi),
+                    bottom: layout::scale(layout::MIN_HEIGHT, dpi) };
+                let _ = AdjustWindowRectExForDpi(&mut rect, WS_OVERLAPPEDWINDOW, false, WINDOW_EX_STYLE(0), dpi);
+                let info = &mut *(l.0 as *mut MINMAXINFO);
+                info.ptMinTrackSize.x = rect.right - rect.left;
+                info.ptMinTrackSize.y = rect.bottom - rect.top;
+                return LRESULT(0);
+            },
+            WM_SIZE => {
+                STATE.with(|cell| {
+                    if let Some(s) = cell.borrow_mut().as_mut() {
+                        let mut r = RECT::default();
+                        let _ = GetClientRect(hwnd, &mut r);
+                        s.width = layout::logical(r.right, s.dpi).max(layout::MIN_WIDTH);
+                        s.height = layout::logical(r.bottom, s.dpi).max(layout::MIN_HEIGHT);
+                        s.offset = s.offset.min(layout::Layout::new(s.width, s.height, s.rows.len()).max_offset);
+                        render(s);
+                    }
+                });
+            },
+            WM_DPICHANGED => {
+                let dpi = (w.0 & 0xffff) as u32;
+                let heading = STATE.with(|cell| {
+                    let mut state = cell.borrow_mut();
+                    state.as_mut().map(|s| { s.dpi = dpi; s.heading })
+                });
+                if let Some(heading) = heading {
+                    change_fonts(hwnd, heading, dpi);
+                    let r = *(l.0 as *const RECT);
+                    let _ = SetWindowPos(hwnd, None, r.left, r.top, r.right-r.left, r.bottom-r.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE);
+                }
+                return LRESULT(0);
+            },
+            WM_VSCROLL | WM_MOUSEWHEEL => {
+                STATE.with(|cell| {
+                    if let Some(s) = cell.borrow_mut().as_mut() {
+                        if s.views.is_voice() || (msg == WM_VSCROLL && l.0 != s.scrollbar.0 as isize) { return; }
+                        let layout = layout::Layout::new(s.width, s.height, s.rows.len());
+                        let offset = if msg == WM_MOUSEWHEEL {
+                            let delta = ((w.0 >> 16) as u16 as i16) as i32;
+                            (s.offset as i32 - delta / WHEEL_DELTA as i32).max(0) as usize
+                        } else {
+                            match (w.0 & 0xffff) as i32 {
+                                n if n == SB_LINEUP.0 => s.offset.saturating_sub(1),
+                                n if n == SB_LINEDOWN.0 => s.offset.saturating_add(1),
+                                n if n == SB_PAGEUP.0 => s.offset.saturating_sub(layout.page_rows),
+                                n if n == SB_PAGEDOWN.0 => s.offset.saturating_add(layout.page_rows),
+                                n if n == SB_TOP.0 => 0,
+                                n if n == SB_BOTTOM.0 => layout.max_offset,
+                                n if n == SB_THUMBTRACK.0 || n == SB_THUMBPOSITION.0 => {
+                                    let mut info = SCROLLINFO { cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                                        fMask: SIF_TRACKPOS, ..Default::default() };
+                                    let _ = GetScrollInfo(s.scrollbar, SB_CTL, &mut info);
+                                    info.nTrackPos.max(0) as usize
+                                },
+                                _ => s.offset,
+                            }
+                        };
+                        s.offset = offset.min(layout.max_offset);
+                        render(s);
+                    }
+                });
+                return LRESULT(0);
+            },
             WM_COMMAND=>STATE.with(|cell|{if let Some(s)=cell.borrow_mut().as_mut() {
                 if s.views.handle(command.unwrap(), &s.game) { render(s); return; }
                 match command.unwrap() {
@@ -310,6 +534,14 @@ mod ui {
                     },_=>{}
                 }
             }}),
+            WM_DRAWITEM => {
+                theme::draw_button(&*(l.0 as *const DRAWITEMSTRUCT));
+                return LRESULT(1);
+            },
+            WM_ERASEBKGND => {
+                theme::background(hwnd, HDC(w.0 as _));
+                return LRESULT(1);
+            },
             WM_NOTIFY=>{
                 let header=&*(l.0 as *const NMHDR);
                 if header.code==TCN_SELCHANGE {STATE.with(|cell|{if let Some(s)=cell.borrow_mut().as_mut() {
@@ -326,11 +558,11 @@ mod ui {
                 for event in events {match event {
                     Event::Rows(rows)=>{
                         s.rows=rows;s.busy=false;s.rx=None;
-                        for (i,r) in s.rows.iter().enumerate() {if !r.available(){s.chosen[i]=false;}}
+                        for (i,r) in s.rows.iter().enumerate() {if !r.available() && !voice_package_needed(r, s.views.voice_ready()){s.chosen[i]=false;}}
                         set(s.status,"Проверка завершена. Отметьте аддоны и нажмите кнопку установки или обновления.");render(s);
                     },
                     Event::Status(message)=>set(s.status,&message),
-                    Event::Done(message)=>{s.busy=false;s.rx=None;for row in &mut s.rows {row.installed=core::installed(&s.game,&row.addon);}set(s.status,&message);render(s);}
+                    Event::Done(message)=>{s.busy=false;s.rx=None;s.views.refresh_installed();for row in &mut s.rows {row.installed=core::installed(&s.game,&row.addon);}set(s.status,&message);render(s);}
                 }}
             }}),
             WM_CLOSE=>{
@@ -341,11 +573,20 @@ mod ui {
             },
             WM_DESTROY=>{let _=KillTimer(Some(hwnd),1);STATE.with(|cell|*cell.borrow_mut()=None);PostQuitMessage(0);},
             WM_CTLCOLORSTATIC|WM_CTLCOLORBTN=>{
+                let control = HWND(l.0 as _);
+                if matches!(GetDlgCtrlID(control), 9 | 10) {
+                    SetBkMode(HDC(w.0 as _), OPAQUE);
+                    SetBkColor(HDC(w.0 as _), theme::INPUT);
+                    SetTextColor(HDC(w.0 as _), theme::TEXT);
+                    return LRESULT(theme::input_brush().0 as isize);
+                }
                 SetBkMode(HDC(w.0 as _),TRANSPARENT);
-                return LRESULT(GetStockObject(WHITE_BRUSH).0 as isize);
+                SetTextColor(HDC(w.0 as _), theme::MUTED);
+                return LRESULT(GetStockObject(HOLLOW_BRUSH).0 as isize);
             },
             WM_NCDESTROY=>{
                 FONTS.with(|fonts|{let (body,title)=fonts.replace((0,0));for font in [body,title]{if font!=0{let _=DeleteObject(HGDIOBJ(font as _));}}});
+                theme::release_brush();
                 return DefWindowProcW(hwnd,msg,w,l);
             },
             _=>return DefWindowProcW(hwnd,msg,w,l),
@@ -386,6 +627,7 @@ mod ui {
         }
 
         #[test]
+        #[ignore = "Requires explicit interactive Windows UI testing"]
         fn real_edit_update_survives_synchronous_notifications() {
             unsafe {
                 let module = HINSTANCE(GetModuleHandleW(None).unwrap().0);
@@ -440,22 +682,14 @@ mod ui {
 
     pub fn run() {
         unsafe {
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
                 return;
             }
             InitCommonControls();
-            let mut font = LOGFONTW {
-                lfHeight: -15,
-                ..Default::default()
-            };
-            for (slot, code) in font.lfFaceName.iter_mut().zip("Segoe UI".encode_utf16()) {
-                *slot = code;
-            }
-            let body = CreateFontIndirectW(&font);
-            font.lfHeight = -21;
-            font.lfWeight = 700;
-            let title = CreateFontIndirectW(&font);
-            FONTS.with(|fonts| fonts.set((body.0 as isize, title.0 as isize)));
+            let dpi = GetDpiForSystem().max(96);
+            let (body, title) = fonts(dpi);
+            FONTS.with(|fonts| fonts.set((body, title)));
             let module = HINSTANCE(GetModuleHandleW(None).unwrap().0);
             let class = w!("KikitaWoWAddonsPortable");
             let wc = WNDCLASSW {
@@ -472,25 +706,38 @@ mod ui {
                 WINDOW_EX_STYLE(0),
                 class,
                 &HSTRING::from(format!("Kikita WoW {} Beta", env!("CARGO_PKG_VERSION"))),
-                WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                WS_OVERLAPPEDWINDOW,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
-                800,
-                780,
+                layout::scale(800, dpi),
+                layout::scale(780, dpi),
                 None,
                 None,
                 Some(module),
                 None,
             )
             .unwrap();
+            let logo = child(
+                window,
+                w!("STATIC"),
+                "",
+                24,
+                14,
+                42,
+                42,
+                0,
+                SS_ICON.0 | SS_REALSIZECONTROL.0,
+            );
+            let icon = LoadIconW(Some(module), PCWSTR(1 as _)).unwrap_or_default();
+            SendMessageW(logo, STM_SETICON, Some(WPARAM(icon.0 as usize)), None);
             let heading = child(window, w!("STATIC"), "Kikita WoW", 24, 20, 550, 26, 0, 0);
             SendMessageW(
                 heading,
                 WM_SETFONT,
-                Some(WPARAM(title.0 as usize)),
+                Some(WPARAM(title as usize)),
                 Some(LPARAM(1)),
             );
-            child(
+            let subtitle = child(
                 window,
                 w!("STATIC"),
                 "Аддоны и настольные модули · WoW 3.3.5a",
@@ -526,29 +773,15 @@ mod ui {
             );
             let tab = child(
                 window,
-                w!("SysTabControl32"),
-                "",
-                24,
-                134,
-                732,
-                326,
+                w!("STATIC"),
+                "Выберите аддоны",
+                36,
+                139,
+                680,
+                26,
                 19,
-                WS_TABSTOP.0,
+                0,
             );
-            for (index, title) in ["Установить", "Обновить"].iter().enumerate() {
-                let mut wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
-                let item = TCITEMW {
-                    mask: TCIF_TEXT,
-                    pszText: windows::core::PWSTR(wide.as_mut_ptr()),
-                    ..Default::default()
-                };
-                SendMessageW(
-                    tab,
-                    TCM_INSERTITEMW,
-                    Some(WPARAM(index)),
-                    Some(LPARAM(&item as *const _ as isize)),
-                );
-            }
             let mut boxes = Vec::new();
             let mut labels = Vec::new();
             let rows = core::local_rows(&game);
@@ -557,10 +790,10 @@ mod ui {
                     window,
                     w!("BUTTON"),
                     &row.addon.name,
-                    44,
-                    181 + i as i32 * 64,
-                    680,
-                    25,
+                    36,
+                    211 + i as i32 * 57,
+                    708,
+                    30,
                     100 + i as isize,
                     WS_TABSTOP.0 | BS_CHECKBOX as u32,
                 ));
@@ -568,18 +801,18 @@ mod ui {
                     window,
                     w!("STATIC"),
                     "Ожидает проверки",
-                    66,
-                    208 + i as i32 * 64,
-                    664,
-                    31,
-                    0,
-                    0,
+                    74,
+                    242 + i as i32 * 57,
+                    650,
+                    23,
+                    200 + i as isize,
+                    SS_NOTIFY.0 | SS_ENDELLIPSIS.0,
                 ));
             }
             let footer = child(
                 window,
                 w!("STATIC"),
-                "Выберите нужные аддоны. Настройки персонажей сохраняются.\r\nНовые версии проверяются на GitHub.",
+                "Voice включает аддон и модель. Нажмите статус для подробностей.",
                 24,
                 475,
                 732,
@@ -611,30 +844,56 @@ mod ui {
             );
             let status = child(
                 window,
-                w!("STATIC"),
+                w!("EDIT"),
                 "Выберите папку игры, чтобы проверить установленные аддоны.",
                 24,
                 577,
                 732,
                 90,
+                9,
+                WS_BORDER.0
+                    | WS_VSCROLL.0
+                    | ES_READONLY as u32
+                    | ES_MULTILINE as u32
+                    | ES_AUTOVSCROLL as u32,
+            );
+            let scrollbar = raw_child(
+                window,
+                w!("SCROLLBAR"),
+                "",
                 0,
                 0,
+                16,
+                60,
+                18,
+                SBS_VERT as u32 | WS_TABSTOP.0,
             );
             let views = desktop::Views::new(window, status);
             views.set_game(&game);
-            let mut addon_controls = vec![path, browse, tab, footer, refresh, action];
-            addon_controls.extend(boxes.iter().copied());
-            addon_controls.extend(labels.iter().copied());
+            let addon_controls = vec![path, browse, tab, footer, refresh, action];
+            let mut client = RECT::default();
+            let _ = GetClientRect(window, &mut client);
+            let width = layout::logical(client.right, dpi).max(layout::MIN_WIDTH);
+            let height = layout::logical(client.bottom, dpi).max(layout::MIN_HEIGHT);
             STATE.with(|cell| {
                 *cell.borrow_mut() = Some(State {
                     views,
                     addon_controls,
+                    logo,
+                    heading,
+                    subtitle,
                     path,
                     tab,
                     status,
                     action,
                     refresh,
                     browse,
+                    footer,
+                    scrollbar,
+                    dpi,
+                    width,
+                    height,
+                    offset: 0,
                     boxes,
                     labels,
                     chosen: vec![false; rows.len()],
@@ -668,6 +927,24 @@ mod ui {
     }
 }
 fn main() {
+    #[cfg(debug_assertions)]
+    if std::env::args().any(|a| a == "--ui-smoke")
+        || std::env::current_exe().is_ok_and(|p| {
+            p.file_stem()
+                .is_some_and(|s| s == "KikitaWoWAddonManager-ui-smoke")
+        })
+    {
+        // Изолированные данные для проверки окна без игры и микрофона.
+        let root = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("ui-smoke-data");
+        unsafe {
+            std::env::set_var("KIKITA_UI_SMOKE", "1");
+            std::env::set_var("KIKITA_WOW_VOICE_HOME", root);
+        }
+    }
     std::panic::set_hook(Box::new(|error| {
         use std::io::Write;
         let path = std::env::current_exe()

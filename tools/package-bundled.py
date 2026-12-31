@@ -1,52 +1,59 @@
-"""Rebuild bundled packages from the adjacent, checked ecosystem repositories."""
+"""Import approved distribution ZIPs without rebuilding or modifying their sources.
+
+Run sync-voice.mjs and package-voice.mjs first for Voice. Other packages
+must already exist in their repositories' dist directories.
+"""
 import hashlib
 import json
 import re
 import shutil
-import tomllib
 import zipfile
 from pathlib import Path
 
 manager = Path(__file__).resolve().parents[1]
-repos = manager.parent
 catalog = json.loads((manager / "addons.json").read_text(encoding="utf-8-sig"))
+manifest_path = manager / "bundled/manifest.json"
+previous = json.loads(manifest_path.read_text(encoding="utf-8"))
 manifest = []
 for item in catalog:
-    repo = repos / item["repo"].split("/")[-1]
-    output = manager / "bundled" / item["asset"]
-    if item["kind"] == "addon":
-        source = (repo / "addon" if item["folder"] == "KikitaWoWVoiceInput" else repo) / item["folder"]
-        if not source.is_dir():
-            source = repo
-        toc = (source / item["toc"]).read_text(encoding="utf-8-sig")
+    asset = item["asset"]
+    destination = manager / "bundled" / asset
+    if item["folder"] == "KikitaWoWVoiceInput":
+        entry = next(row for row in previous if row["folder"] == item["folder"])
+        if hashlib.sha256(destination.read_bytes()).hexdigest() != entry["sha256"]:
+            raise RuntimeError("SHA-256 встроенного Voice не совпадает")
+        manifest.append(entry)
+        continue
+    repo = manager.parent / item["repo"].split("/")[-1]
+    source = repo / "dist" / asset
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    sums = (repo / "dist/SHA256SUMS.txt").read_text(encoding="utf-8-sig")
+    if not any(line.split() == [digest, asset] for line in sums.splitlines()):
+        raise RuntimeError(f"SHA-256 не совпадает: {source}")
+    with zipfile.ZipFile(source) as archive:
+        names = archive.namelist()
+        if any(not n.startswith(item["folder"] + "/") or "\\" in n or ".." in n.split("/") for n in names):
+            raise RuntimeError(f"Недопустимый путь: {source}")
+        toc = archive.read(item["folder"] + "/" + item["toc"]).decode("utf-8-sig")
+        if "## Interface: 30300" not in toc.splitlines():
+            raise RuntimeError(f"Неверный Interface: {source}")
         version = re.search(r"^## Version:\s*(\S+)", toc, re.M)[1]
-        files = {source / item["toc"]}
-        for line in toc.splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                files.add(source / line.replace("\\", "/"))
-        for directory in ("Lib", "Media"):
-            files.update(p for p in (source / directory).rglob("*") if p.is_file())
-        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for file in sorted(files):
-                entry = zipfile.ZipInfo(item["folder"] + "/" + file.relative_to(source).as_posix())
-                entry.external_attr = 0o100644 << 16
-                entry.compress_type = zipfile.ZIP_DEFLATED
-                archive.writestr(entry, file.read_bytes())
-            license_entry = zipfile.ZipInfo(item["folder"] + "/LICENSE")
-            license_entry.external_attr = 0o100644 << 16
-            license_entry.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(license_entry, (repo / "LICENSE").read_bytes())
-        dist = repo / "dist"
-        dist.mkdir(exist_ok=True)
-        shutil.copyfile(output, dist / item["asset"])
-    manifest.append({"version": version, "folder": item["folder"], "asset": item["asset"],
-                     "sha256": hashlib.sha256(output.read_bytes()).hexdigest()})
-(manager / "bundled/manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-arms = "\n".join('        "{folder}" => (\n            "{version}",\n            "{sha256}",\n'
-                 '            include_bytes!("../bundled/{asset}"),\n        ),'.format(**row) for row in manifest)
-rust = (manager / "src/bundled.rs").read_text(encoding="utf-8-sig")
-start = rust.index('        "KikitaWoW')
-end = rust.index('        _ =>')
-(manager / "src/bundled.rs").write_text((rust[:start] + arms + "\n" + rust[end:]).rstrip() + "\n", encoding="utf-8")
-print("Rebuilt", len(manifest), "bundled packages and SHA-256 manifest")
+        folder = repo / item["folder"]
+        if not folder.is_dir():
+            folder = repo
+        for name in ("Bindings.xml", "State.lua"):
+            if (folder / name).is_file() and item["folder"] + "/" + name not in names:
+                raise RuntimeError(f"В ZIP отсутствует {name}: {source}")
+    shutil.copyfile(source, destination)
+    manifest.append({"version": version, "folder": item["folder"], "asset": asset, "sha256": digest})
+manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+arms = "\n".join(
+    '        "{folder}" => (\n            "{version}",\n            "{sha256}",\n'
+    '            include_bytes!("../bundled/{asset}"),\n        ),'.format(**row)
+    for row in manifest
+)
+rust_path = manager / "src/bundled.rs"
+rust = rust_path.read_text(encoding="utf-8-sig")
+start, end = rust.index('        "KikitaWoW'), rust.index("        _ =>")
+rust_path.write_text(rust[:start] + arms + "\n" + rust[end:], encoding="utf-8")
+print("Проверено пакетов:", len(manifest))

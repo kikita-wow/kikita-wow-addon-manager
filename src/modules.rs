@@ -33,7 +33,7 @@ pub fn root() -> Res<PathBuf> {
 
 pub fn voice_bundle() -> Release {
     Release {
-        version: "0.3.0".into(),
+        version: "0.4.0".into(),
         url: String::new(),
         digest: module_bundle::VOICE_DIGEST.into(),
         bundled: Some(module_bundle::VOICE_BYTES),
@@ -57,7 +57,7 @@ fn compatible(m: &Manifest) -> Res<()> {
         || m.api_version != 1
         || m.id != VOICE_ID
         || m.title != "Kikita WoW Voice Input"
-        || m.implementation != "0.3.0"
+        || m.implementation != "0.4.0"
         || m.resources != "voice-en-ru-uk-v1"
         || crate::version(&m.version).is_none()
     {

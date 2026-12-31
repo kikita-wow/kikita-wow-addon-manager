@@ -36,7 +36,7 @@ for directory in sorted(vendor.iterdir(), key=lambda p: p.name):
 destination = target / f"{prefix}-corresponding-source.zip"
 with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, strict_timestamps=False) as archive:
     for name in sorted(set(files)):
-        if not name or name == ".cargo/config.toml":
+        if not name or name in {".cargo/config.toml", "bundled/KikitaWoWVoice.exe"}:
             continue
         path = root / name
         if not path.is_file() or path.is_symlink():

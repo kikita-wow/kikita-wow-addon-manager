@@ -1,6 +1,6 @@
 //! Управление Voice вне потока окна. Перехватчики включаются только по Start.
 
-use kikita_wow_voice_input::{config::Config, platform::Microphone, runtime::Runtime};
+use kikita_wow_voice_input::runtime::Runtime;
 use std::{
     path::PathBuf,
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
@@ -11,17 +11,11 @@ use std::{
 pub enum Command {
     Start(PathBuf),
     Stop,
-    Read,
-    Save(Config),
-    Microphones,
     Shutdown,
 }
 pub enum Event {
     Running(Result<(), String>),
     Stopped(Result<(), String>),
-    Settings(Result<Config, String>),
-    Saved(Result<(), String>),
-    Microphones(Result<Vec<Microphone>, String>),
     Notice(String),
     Closed,
 }
@@ -37,7 +31,7 @@ impl Controller {
         let (commands, rx) = mpsc::channel();
         let (tx, events) = mpsc::channel();
         let thread = thread::spawn(move || {
-            // WASAPI и перечисление микрофонов требуют COM в вызывающем потоке.
+            // Платформенный поток Voice владеет своими COM-ресурсами.
             kikita_wow_voice_input::platform::init_thread();
             let mut runtime: Option<Runtime> = None;
             loop {
@@ -66,26 +60,6 @@ impl Controller {
                     Ok(Command::Stop) => {
                         let result = runtime.take().map_or(Ok(()), Runtime::stop);
                         let _ = tx.send(Event::Stopped(result));
-                    }
-                    Ok(Command::Read) => {
-                        let result = runtime
-                            .as_ref()
-                            .map_or_else(Config::load_checked, |r| Ok(r.settings()));
-                        let _ = tx.send(Event::Settings(result));
-                    }
-                    Ok(Command::Save(settings)) => {
-                        let result = match runtime.as_ref() {
-                            Some(r) => r.update_settings(settings),
-                            None => {
-                                kikita_wow_voice_input::runtime::save_stopped_settings(settings)
-                            }
-                        };
-                        let _ = tx.send(Event::Saved(result));
-                    }
-                    Ok(Command::Microphones) => {
-                        let _ = tx.send(Event::Microphones(
-                            kikita_wow_voice_input::platform::microphones(),
-                        ));
                     }
                     Ok(Command::Shutdown) | Err(RecvTimeoutError::Disconnected) => {
                         if let Some(r) = runtime.take() {

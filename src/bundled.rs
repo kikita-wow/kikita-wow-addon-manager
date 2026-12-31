@@ -3,28 +3,28 @@ use crate::Release;
 pub fn release(folder: &str) -> Option<Release> {
     let (version, digest, bytes): (&str, &str, &'static [u8]) = match folder {
         "KikitaWoWVoiceInput" => (
-            "0.3.0",
-            "f1c5f5e22b0479fb55ebe23b5204fd02bb0883c049831b231e637b049171015a",
+            "0.4.0",
+            "169b8b4edb116928e061e607b0a53f184f7bd249b96f8de36ea18e743e46ef59",
             include_bytes!("../bundled/kikita-wow-voice-input.zip"),
         ),
         "KikitaWoWWhoFilter" => (
-            "0.2.0",
-            "4854bcae138674103a4afe365a83d7212f3f7495cc36aa80851948a442f62a91",
+            "0.3.0",
+            "3d57a0d90736aff4dc5f9fcc16d9f20c8310af535988c98cbda3c40f397fe2b7",
             include_bytes!("../bundled/kikita-wow-who-filter.zip"),
         ),
         "KikitaWoWInventory" => (
-            "0.2.1",
-            "1e98100eb210f5b409c71eb126f2f1cbb8670330850e1b92be7f21d0dc139c0c",
+            "0.3.0",
+            "d8c70f5427ef2a4d0217d4f08ce063198d3066c2877b700f4e39cac38951dd94",
             include_bytes!("../bundled/kikita-wow-inventory.zip"),
         ),
         "KikitaWoWAddonCenter" => (
-            "0.2.0",
-            "c65c61c9ba9c5020f30ce2951a3b346ccb253180129ab23da521f800d0258b34",
+            "0.3.0",
+            "4f04c4c182c7ee1481576b6c1b455a7db953450d83892c1b68bb71c775027e06",
             include_bytes!("../bundled/kikita-wow-addon-center.zip"),
         ),
         "KikitaWoWUI" => (
-            "0.1.0",
-            "0d19022e9ab99aed9804426f9bcfee58eb0ab4b848fdc9ef06d12e2c07b85c84",
+            "0.2.0",
+            "be5e5dc9011d5d23720949e1b28f0b4ab2f443bee32052e5a63d6e38f7c16dc1",
             include_bytes!("../bundled/kikita-wow-ui.zip"),
         ),
         _ => return None,
