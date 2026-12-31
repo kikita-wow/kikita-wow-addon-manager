@@ -9,6 +9,7 @@ use std::{
 pub type Res<T> = Result<T, String>;
 pub mod advanced_state;
 mod bundled;
+pub mod desktop_view;
 pub mod login;
 mod module_bundle;
 pub mod modules;
@@ -219,6 +220,22 @@ pub fn check(game: &Path) -> Vec<Row> {
                         let mut row = row;
                         match latest(&row.addon) {
                             Ok(release) => {
+                                // Связанные продукты устанавливаются только в версии,
+                                // совместимой с реализацией, встроенной в этот EXE.
+                                if matches!(
+                                    row.addon.folder.as_str(),
+                                    "KikitaWoWVoiceInput" | "KikitaWoWAdvancedLogin"
+                                ) {
+                                    if row.release.as_ref().is_some_and(|local| {
+                                        version(&release.version) > version(&local.version)
+                                    }) {
+                                        row.network_note = Some(format!(
+                                            "Версия {} требует обновления программы",
+                                            release.version
+                                        ));
+                                    }
+                                    return row;
+                                }
                                 let prefer_local = row.release.as_ref().is_some_and(|local| {
                                     version(&local.version) > version(&release.version)
                                 });

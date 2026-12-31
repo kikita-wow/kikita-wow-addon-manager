@@ -6,7 +6,7 @@ mod login;
 pub fn wizard_window() -> Option<HWND> {
     login::wizard_window()
 }
-use super::{layout::Layout, place, raw_child, set};
+use super::{layout::Layout, place_rect, raw_child, set, theme};
 use controller::{Command, Controller, Event};
 use kikita_wow_addon_manager::modules;
 use std::path::Path;
@@ -36,10 +36,16 @@ pub struct Views {
     login: login::Views,
 }
 unsafe fn button(p: HWND, s: &str, x: i32, y: i32, width: i32, id: isize) -> HWND {
-    raw_child(p, w!("BUTTON"), s, x, y, width, 36, id, WS_TABSTOP.0)
+    let h = raw_child(p, w!("BUTTON"), s, x, y, width, 36, id, WS_TABSTOP.0);
+    if id >= 30 {
+        theme::surface(h, theme::Surface::Panel);
+    }
+    h
 }
 unsafe fn label(p: HWND, s: &str, x: i32, y: i32, width: i32, height: i32) -> HWND {
-    raw_child(p, w!("STATIC"), s, x, y, width, height, 0, 0)
+    let h = raw_child(p, w!("STATIC"), s, x, y, width, height, 0, 0);
+    theme::surface(h, theme::Surface::Panel);
+    h
 }
 impl Views {
     pub unsafe fn new(parent: HWND, status: HWND) -> Self {
@@ -51,7 +57,8 @@ impl Views {
         let state = label(parent, "", 36, 160, 690, 52);
         let start = button(parent, "Запустить Voice", 36, 238, 168, 40);
         let stop = button(parent, "Остановить", 212, 238, 142, 41);
-        let remove = button(parent, "Удалить модуль", 36, 306, 168, 32);
+        let remove = button(parent, "Удалить из программы", 36, 306, 168, 32);
+        theme::role(start, theme::Role::Primary);
         let controls = vec![
             state,
             start,
@@ -107,9 +114,9 @@ impl Views {
             &format!(
                 "{} · Модель {}\r\n{}",
                 if self.installed {
-                    "Модуль установлен"
+                    "Установлено"
                 } else {
-                    "Модуль не установлен"
+                    "Требуется восстановление"
                 },
                 if model {
                     "установлена"
@@ -150,22 +157,38 @@ impl Views {
     pub fn is_module(&self) -> bool {
         self.voice || self.login.visible()
     }
+    pub fn has_nav(&self) -> bool {
+        self.installed || self.login.installed()
+    }
     pub fn advanced_ready(&self) -> bool {
         self.login.ready()
     }
     pub unsafe fn layout(&self, l: Layout, dpi: u32) {
-        let width = l.width - 72;
-        place(self.nav[0], dpi, 24, 78, 120, 36);
-        place(self.nav[1], dpi, 152, 78, 140, 36);
-        place(self.nav[2], dpi, 300, 78, 160, 36);
+        let mut slot = 0;
+        if self.has_nav() {
+            place_rect(self.nav[0], dpi, l.nav_rect(slot));
+            slot += 1;
+            if self.installed {
+                place_rect(self.nav[1], dpi, l.nav_rect(slot));
+                slot += 1;
+            }
+            if self.login.installed() {
+                place_rect(self.nav[2], dpi, l.nav_rect(slot));
+            }
+        }
         self.login.layout(l, dpi);
-        place(self.state, dpi, 36, 164, width, 50);
-        place(self.start, dpi, 36, 280, 168, 36);
-        place(self.stop, dpi, 212, 280, 142, 36);
-        place(self.remove, dpi, 36, 332, 168, 36);
-        place(self.controls[4], dpi, 36, 128, width, 26);
-        place(self.controls[5], dpi, 36, 218, width, 52);
-        place(self.controls[6], dpi, 220, 338, width - 184, 28);
+        place_rect(self.controls[4], dpi, l.section_title());
+        place_rect(self.state, dpi, l.section_state());
+        place_rect(self.controls[5], dpi, l.section_hint());
+        let buttons = l.section_buttons(&[168, 142, 190]);
+        for (h, r) in [self.start, self.stop, self.remove]
+            .into_iter()
+            .zip(buttons)
+        {
+            place_rect(h, dpi, r);
+        }
+        // Подсказка об удалении находится в общем описании раздела.
+        let _ = ShowWindow(self.controls[6], SW_HIDE);
     }
     pub unsafe fn refresh_installed(&mut self) {
         self.installed = modules::root()
@@ -177,14 +200,25 @@ impl Views {
         self.login.refresh_installed();
         self.describe();
     }
-    pub unsafe fn visibility(&self) {
-        super::theme::checked(self.nav[0], !self.is_module());
-        super::theme::checked(self.nav[1], self.voice);
-        super::theme::checked(self.nav[2], self.login.visible());
-        let _ = InvalidateRect(Some(self.nav[0]), None, true);
-        let _ = InvalidateRect(Some(self.nav[1]), None, true);
-        let _ = InvalidateRect(Some(self.nav[2]), None, true);
-        for h in &self.controls {
+    pub unsafe fn visibility(
+        &self,
+        voice_game_ready: bool,
+        login_game_ready: bool,
+        host_busy: bool,
+    ) {
+        for (h, active) in
+            self.nav
+                .into_iter()
+                .zip([!self.is_module(), self.voice, self.login.visible()])
+        {
+            theme::role(h, theme::Role::Navigation { active });
+            let _ = InvalidateRect(Some(h), None, false);
+        }
+        let _ = ShowWindow(self.nav[0], if self.has_nav() { SW_SHOW } else { SW_HIDE });
+        for (i, h) in self.controls.iter().enumerate() {
+            if i == 6 {
+                continue;
+            }
             let _ = ShowWindow(*h, if self.voice { SW_SHOW } else { SW_HIDE });
         }
         let _ = ShowWindow(self.nav[1], if self.installed { SW_SHOW } else { SW_HIDE });
@@ -196,17 +230,30 @@ impl Views {
                 SW_HIDE
             },
         );
-        let _ = EnableWindow(self.nav[0], !self.busy());
-        let _ = EnableWindow(self.nav[1], self.installed && !self.busy());
-        let _ = EnableWindow(self.nav[2], self.login.installed() && !self.busy());
+        let _ = EnableWindow(self.nav[0], !self.busy() && !host_busy);
+        let _ = EnableWindow(self.nav[1], self.installed && !self.busy() && !host_busy);
+        let _ = EnableWindow(
+            self.nav[2],
+            self.login.installed() && !self.busy() && !host_busy,
+        );
         let _ = EnableWindow(
             self.start,
-            self.installed && !self.running && !self.login.running() && !self.busy(),
+            self.voice_ready()
+                && voice_game_ready
+                && !self.running
+                && !self.login.running()
+                && !self.busy()
+                && !host_busy,
         );
-        let _ = EnableWindow(self.stop, self.running && !self.busy());
-        let _ = EnableWindow(self.remove, self.installed && !self.running && !self.busy());
-        self.login
-            .visibility((self.busy() && !self.login.busy()) || self.running || self.pending);
+        let _ = EnableWindow(self.stop, self.running && !self.busy() && !host_busy);
+        let _ = EnableWindow(
+            self.remove,
+            self.installed && !self.running && !self.busy() && !host_busy,
+        );
+        self.login.visibility(
+            (self.busy() && !self.login.busy()) || self.running || self.pending || host_busy,
+            login_game_ready && self.login.ready(),
+        );
     }
     pub unsafe fn handle(&mut self, id: usize, game: &Path) -> bool {
         if self.busy() {
@@ -226,14 +273,17 @@ impl Views {
             20 => {
                 self.voice = false;
                 self.login.show(false);
+                set(self.status, "Каталог аддонов.");
             }
             21 if self.installed => {
                 self.voice = true;
                 self.login.show(false);
+                set(self.status, "Раздел Voice Input.");
             }
             22 if self.login.installed() => {
                 self.voice = false;
                 self.login.show(true);
+                set(self.status, "Раздел Advanced Login.");
             }
             40 if self.installed && !self.running && !self.login.running() => {
                 self.pending = true;

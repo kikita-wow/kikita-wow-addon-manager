@@ -23,11 +23,13 @@ pub struct Manifest {
 
 pub const VOICE_ID: &str = "voice-input";
 pub const ADVANCED_ID: &str = "advanced-login";
+pub const VOICE_VERSION: &str = "0.4.1";
+pub const ADVANCED_VERSION: &str = "0.1.1";
 include!("advanced_bundle.rs");
 
 pub fn advanced_bundle() -> Release {
     Release {
-        version: "0.1.0".into(),
+        version: ADVANCED_VERSION.into(),
         url: String::new(),
         digest: ADVANCED_DIGEST.into(),
         bundled: Some(ADVANCED_BYTES),
@@ -44,7 +46,7 @@ pub fn root() -> Res<PathBuf> {
 
 pub fn voice_bundle() -> Release {
     Release {
-        version: "0.4.0".into(),
+        version: VOICE_VERSION.into(),
         url: String::new(),
         digest: module_bundle::VOICE_DIGEST.into(),
         bundled: Some(module_bundle::VOICE_BYTES),
@@ -69,7 +71,10 @@ fn compatible(m: &Manifest, id: &str) -> Res<()> {
             && m.api_version == 1
             && m.id == ADVANCED_ID
             && m.title == "Kikita WoW Advanced Login"
-            && m.implementation == "0.1.0"
+            && matches!(
+                (m.version.as_str(), m.implementation.as_str()),
+                ("0.1.0", "0.1.0") | ("0.1.1", "0.1.1")
+            )
             && m.resources == "advanced-login-wincred-v1"
             && crate::version(&m.version).is_some()
         {
@@ -82,7 +87,10 @@ fn compatible(m: &Manifest, id: &str) -> Res<()> {
         || m.api_version != 1
         || m.id != VOICE_ID
         || m.title != "Kikita WoW Voice Input"
-        || m.implementation != "0.4.0"
+        || !matches!(
+            (m.version.as_str(), m.implementation.as_str()),
+            ("0.4.0", "0.4.0") | ("0.4.1", "0.4.1")
+        )
         || m.resources != "voice-en-ru-uk-v1"
         || crate::version(&m.version).is_none()
     {
@@ -129,6 +137,14 @@ fn read_package(path: &Path, expected_version: &str, id: &str) -> Res<Manifest> 
         return Err("Версия пакета модуля не совпала с релизом".into());
     }
     compatible(&manifest, id)?;
+    let supported = if id == VOICE_ID {
+        VOICE_VERSION
+    } else {
+        ADVANCED_VERSION
+    };
+    if manifest.version != supported {
+        return Err("Для установки требуется пакет из текущей версии программы".into());
+    }
     Ok(manifest)
 }
 

@@ -1,17 +1,21 @@
-//! Цвета и размеры из Kikita UI Kit. Отрисовка стандартных окон средствами GDI.
-use std::cell::RefCell;
-use std::collections::HashSet;
-use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED};
+//! Отрисовка стандартных контролов с ролями Kikita UI Kit.
+use std::{cell::RefCell, collections::HashMap};
 use windows::Win32::{
-    Foundation::*,
-    Graphics::Gdi::*,
-    UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+    Foundation::{COLORREF, HWND, LRESULT, RECT},
+    Graphics::{Dwm::*, Gdi::*},
+    UI::{
+        Controls::{DRAWITEMSTRUCT, ODS_DISABLED, ODS_FOCUS, ODS_HOTLIGHT, ODS_SELECTED},
+        HiDpi::GetDpiForWindow,
+        WindowsAndMessaging::*,
+    },
 };
+use windows::core::BOOL;
 
 const fn rgb(r: u32, g: u32, b: u32) -> COLORREF {
-    COLORREF(r | (g << 8) | (b << 16))
+    COLORREF(r | g << 8 | b << 16)
 }
-pub const PAGE: COLORREF = rgb(17, 19, 24);
+// Цвета соответствуют dark в .github/shared/UI.lua.
+pub const PAGE: COLORREF = rgb(29, 32, 40);
 pub const PANEL: COLORREF = rgb(24, 27, 34);
 pub const ELEVATED: COLORREF = rgb(37, 41, 52);
 pub const INPUT: COLORREF = rgb(21, 24, 32);
@@ -21,149 +25,300 @@ pub const MUTED: COLORREF = rgb(154, 163, 181);
 const ACCENT: COLORREF = rgb(59, 130, 246);
 const ACCENT_BORDER: COLORREF = rgb(96, 165, 250);
 const SELECTED: COLORREF = rgb(30, 48, 79);
-thread_local! {
-    static CHECKS: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
-    static PANEL_BOUNDS: RefCell<Option<RECT>> = const { RefCell::new(None) };
-    static INPUT_BRUSH: RefCell<Option<HBRUSH>> = const { RefCell::new(None) };
+const HOVER: COLORREF = rgb(44, 49, 63);
+const FOCUS: COLORREF = rgb(157, 194, 252);
+
+#[derive(Clone, Copy, Debug)]
+pub enum Surface {
+    Page,
+    Title,
+    Panel,
+    Input,
 }
-pub unsafe fn input_brush() -> HBRUSH {
-    INPUT_BRUSH.with(|b| {
+impl Surface {
+    fn color(self) -> COLORREF {
+        match self {
+            Self::Page | Self::Title => PAGE,
+            Self::Panel => PANEL,
+            Self::Input => INPUT,
+        }
+    }
+}
+pub use kikita_wow_addon_manager::desktop_view::ControlRole as Role;
+thread_local! {
+    static ROLES: RefCell<HashMap<isize, Role>> = RefCell::new(HashMap::new());
+    static SURFACES: RefCell<HashMap<isize, Surface>> = RefCell::new(HashMap::new());
+    static PANELS: RefCell<Vec<RECT>> = const { RefCell::new(Vec::new()) };
+    static BRUSHES: RefCell<HashMap<u32, HBRUSH>> = RefCell::new(HashMap::new());
+}
+pub fn role(hwnd: HWND, role: Role) {
+    ROLES.with(|r| {
+        r.borrow_mut().insert(hwnd.0 as isize, role);
+    });
+}
+pub fn surface(hwnd: HWND, surface: Surface) {
+    SURFACES.with(|r| {
+        r.borrow_mut().insert(hwnd.0 as isize, surface);
+    });
+}
+pub fn forget(hwnd: HWND) {
+    ROLES.with(|r| {
+        r.borrow_mut().remove(&(hwnd.0 as isize));
+    });
+    SURFACES.with(|r| {
+        r.borrow_mut().remove(&(hwnd.0 as isize));
+    });
+}
+pub fn panels(bounds: Vec<RECT>) {
+    PANELS.with(|p| *p.borrow_mut() = bounds);
+}
+pub unsafe fn brush(color: COLORREF) -> HBRUSH {
+    BRUSHES.with(|b| {
         *b.borrow_mut()
-            .get_or_insert_with(|| CreateSolidBrush(INPUT))
+            .entry(color.0)
+            .or_insert_with(|| CreateSolidBrush(color))
     })
 }
-pub unsafe fn release_brush() {
-    INPUT_BRUSH.with(|b| {
-        if let Some(brush) = b.borrow_mut().take() {
-            let _ = DeleteObject(brush.into());
+pub unsafe fn release() {
+    BRUSHES.with(|b| {
+        for (_, h) in b.borrow_mut().drain() {
+            let _ = DeleteObject(h.into());
         }
     });
+    ROLES.with(|r| r.borrow_mut().clear());
+    SURFACES.with(|r| r.borrow_mut().clear());
 }
-pub fn panel_bounds(rect: RECT) {
-    PANEL_BOUNDS.with(|p| *p.borrow_mut() = Some(rect));
-}
-pub fn checked(hwnd: HWND, value: bool) {
-    CHECKS.with(|c| {
-        let mut c = c.borrow_mut();
-        if value {
-            c.insert(hwnd.0 as isize);
+pub unsafe fn control_color(hwnd: HWND, dc: HDC) -> LRESULT {
+    let s = SURFACES
+        .with(|m| m.borrow().get(&(hwnd.0 as isize)).copied())
+        .unwrap_or(Surface::Page);
+    SetBkMode(dc, OPAQUE);
+    SetBkColor(dc, s.color());
+    SetTextColor(
+        dc,
+        if matches!(s, Surface::Input | Surface::Title) {
+            TEXT
         } else {
-            c.remove(&(hwnd.0 as isize));
-        }
-    });
+            MUTED
+        },
+    );
+    LRESULT(brush(s.color()).0 as isize)
 }
-unsafe fn fill(dc: HDC, rect: &RECT, color: COLORREF) {
-    let brush = CreateSolidBrush(color);
-    FillRect(dc, rect, brush);
-    let _ = DeleteObject(brush.into());
+/// DWM сохраняет системную рамку, кнопки и поведение окна.
+pub unsafe fn dark_frame(hwnd: HWND) {
+    let value = BOOL(1);
+    let ptr = &value as *const _ as *const std::ffi::c_void;
+    if DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_USE_IMMERSIVE_DARK_MODE,
+        ptr,
+        std::mem::size_of::<BOOL>() as u32,
+    )
+    .is_err()
+    {
+        // Старые сборки Windows 10 использовали атрибут 19. При отсутствии
+        // поддержки остаётся стандартная системная рамка.
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWINDOWATTRIBUTE(19),
+            ptr,
+            std::mem::size_of::<BOOL>() as u32,
+        );
+    }
+    // Цвета заголовка поддерживаются новыми версиями Windows. Старые
+    // версии сохраняют рамку, выбранную DWM.
+    for (attribute, color) in [(DWMWA_CAPTION_COLOR, PAGE), (DWMWA_TEXT_COLOR, TEXT)] {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            attribute,
+            &color as *const _ as *const _,
+            std::mem::size_of::<COLORREF>() as u32,
+        );
+    }
 }
-unsafe fn rounded(dc: HDC, r: RECT, bg: COLORREF, border: COLORREF, radius: i32) {
-    let brush = CreateSolidBrush(bg);
-    let pen = CreatePen(PS_SOLID, 1, border);
-    let old_b = SelectObject(dc, brush.into());
+unsafe fn rounded(dc: HDC, r: RECT, bg: COLORREF, border: COLORREF, radius: i32, stroke: i32) {
+    let b = brush(bg);
+    let pen = CreatePen(PS_SOLID, stroke, border);
+    let old_b = SelectObject(dc, b.into());
     let old_p = SelectObject(dc, pen.into());
     let _ = RoundRect(dc, r.left, r.top, r.right, r.bottom, radius * 2, radius * 2);
     SelectObject(dc, old_b);
     SelectObject(dc, old_p);
-    let _ = DeleteObject(brush.into());
     let _ = DeleteObject(pen.into());
 }
 pub unsafe fn background(hwnd: HWND, dc: HDC) {
     let mut r = RECT::default();
     let _ = GetClientRect(hwnd, &mut r);
-    fill(dc, &r, PAGE);
-    PANEL_BOUNDS.with(|p| {
-        if let Some(bounds) = *p.borrow() {
-            rounded(dc, bounds, PANEL, BORDER, 14);
+    FillRect(dc, &r, brush(PAGE));
+    let dpi = GetDpiForWindow(hwnd).max(96);
+    PANELS.with(|panels| {
+        for &r in panels.borrow().iter() {
+            rounded(dc, r, PANEL, BORDER, super::layout::scale(12, dpi), 1);
         }
     });
 }
+unsafe fn text(dc: HDC, label: &str, mut rect: RECT, flags: DRAW_TEXT_FORMAT) {
+    let mut wide: Vec<u16> = label.encode_utf16().collect();
+    DrawTextW(
+        dc,
+        &mut wide,
+        &mut rect,
+        flags | DT_NOPREFIX | DT_END_ELLIPSIS,
+    );
+}
 pub unsafe fn draw_button(item: &DRAWITEMSTRUCT) {
     let dpi = GetDpiForWindow(item.hwndItem).max(96);
-    let scaled = |v| super::layout::scale(v, dpi);
-    let font = SendMessageW(item.hwndItem, WM_GETFONT, None, None);
-    let previous_font = if font.0 != 0 {
-        SelectObject(item.hDC, HGDIOBJ(font.0 as _))
-    } else {
-        HGDIOBJ::default()
-    };
-    let id = item.CtlID;
-    let selected = CHECKS.with(|c| c.borrow().contains(&(item.hwndItem.0 as isize)));
+    let s = |v| super::layout::scale(v, dpi);
+    let role = ROLES
+        .with(|r| r.borrow().get(&(item.hwndItem.0 as isize)).cloned())
+        .unwrap_or(Role::Button);
+    let surface = SURFACES
+        .with(|r| r.borrow().get(&(item.hwndItem.0 as isize)).copied())
+        .unwrap_or(Surface::Page);
     let disabled = item.itemState.0 & ODS_DISABLED.0 != 0;
     let pressed = item.itemState.0 & ODS_SELECTED.0 != 0;
-    let primary = id == 13 || id == 40;
-    let row = (100..=104).contains(&id);
-    let bg = if selected {
+    let hot = item.itemState.0 & ODS_HOTLIGHT.0 != 0;
+    let focused = item.itemState.0 & ODS_FOCUS.0 != 0;
+    let active = matches!(
+        role,
+        Role::Navigation { active: true } | Role::Product { checked: true, .. }
+    );
+    let primary = matches!(role, Role::Primary) && !disabled;
+    let bg = if pressed {
         SELECTED
-    } else if pressed {
-        SELECTED
-    } else if primary && !disabled {
+    } else if primary {
         ACCENT
+    } else if active {
+        SELECTED
+    } else if hot && !disabled {
+        HOVER
     } else {
         ELEVATED
     };
-    let border = if selected || primary && !disabled {
+    let border = if focused {
+        FOCUS
+    } else if active || primary || hot && !disabled {
         ACCENT_BORDER
     } else {
         BORDER
     };
     let r = item.rcItem;
-    rounded(item.hDC, r, bg, border, scaled(8));
+    FillRect(item.hDC, &r, brush(surface.color()));
+    rounded(
+        item.hDC,
+        r,
+        bg,
+        border,
+        s(8),
+        if focused { s(2) } else { 1 },
+    );
+    let font = SendMessageW(item.hwndItem, WM_GETFONT, None, None);
+    let old_font = if font.0 != 0 {
+        SelectObject(item.hDC, HGDIOBJ(font.0 as _))
+    } else {
+        HGDIOBJ::default()
+    };
     let mut label = vec![0u16; (GetWindowTextLengthW(item.hwndItem) + 1).max(1) as usize];
     let n = GetWindowTextW(item.hwndItem, &mut label) as usize;
-    label.truncate(n);
+    let label = String::from_utf16_lossy(&label[..n]);
     SetBkMode(item.hDC, TRANSPARENT);
     SetTextColor(item.hDC, if disabled { MUTED } else { TEXT });
-    let mut text = r;
-    if row {
-        let x = r.left + scaled(12);
-        let y = (r.top + r.bottom - scaled(16)) / 2;
-        rounded(
-            item.hDC,
-            RECT {
-                left: x,
-                top: y,
-                right: x + scaled(16),
-                bottom: y + scaled(16),
-            },
-            if selected { ACCENT } else { INPUT },
-            BORDER,
-            scaled(4),
-        );
-        if selected {
-            let mut mark: Vec<u16> = "✓".encode_utf16().collect();
-            let mut boxr = RECT {
-                left: x,
-                top: y - scaled(2),
-                right: x + scaled(18),
-                bottom: y + scaled(18),
-            };
-            DrawTextW(
+    match role {
+        Role::Product { checked, detail } => {
+            let x = r.left + s(12);
+            let y = (r.top + r.bottom - s(18)) / 2;
+            rounded(
                 item.hDC,
-                &mut mark,
-                &mut boxr,
-                DT_CENTER | DT_SINGLELINE | DT_VCENTER,
+                RECT {
+                    left: x,
+                    top: y,
+                    right: x + s(18),
+                    bottom: y + s(18),
+                },
+                if checked { ACCENT } else { INPUT },
+                if checked { ACCENT_BORDER } else { BORDER },
+                s(4),
+                1,
+            );
+            if checked {
+                let pen = CreatePen(PS_SOLID, s(2), TEXT);
+                let old = SelectObject(item.hDC, pen.into());
+                let _ = MoveToEx(item.hDC, x + s(4), y + s(9), None);
+                let _ = LineTo(item.hDC, x + s(8), y + s(13));
+                let _ = LineTo(item.hDC, x + s(15), y + s(5));
+                SelectObject(item.hDC, old);
+                let _ = DeleteObject(pen.into());
+            }
+            let mid = (r.top + r.bottom) / 2;
+            let title = RECT {
+                left: x + s(28),
+                top: mid - s(20),
+                right: r.right - s(10),
+                bottom: mid + s(2),
+            };
+            let detail_rect = RECT {
+                top: mid + s(2),
+                bottom: mid + s(21),
+                ..title
+            };
+            text(
+                item.hDC,
+                &label,
+                title,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER,
+            );
+            SetTextColor(item.hDC, MUTED);
+            text(
+                item.hDC,
+                &detail,
+                detail_rect,
+                DT_LEFT | DT_SINGLELINE | DT_VCENTER,
             );
         }
-        text.left += scaled(38);
+        _ => text(
+            item.hDC,
+            &label,
+            RECT {
+                left: r.left + s(6),
+                right: r.right - s(6),
+                ..r
+            },
+            DT_CENTER | DT_SINGLELINE | DT_VCENTER,
+        ),
     }
-    DrawTextW(
-        item.hDC,
-        &mut label,
-        &mut text,
-        DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | if row { DT_LEFT } else { DT_CENTER },
-    );
-    if item.itemState.0 & ODS_FOCUS.0 != 0 {
-        let inset = scaled(4);
-        let focus = RECT {
-            left: r.left + inset,
-            top: r.top + inset,
-            right: r.right - inset,
-            bottom: r.bottom - inset,
+    if !old_font.0.is_null() {
+        SelectObject(item.hDC, old_font);
+    }
+}
+
+/// Каждая строка рисуется отдельно, чтобы GDI не переносил её повторно.
+pub unsafe fn draw_status(item: &DRAWITEMSTRUCT) {
+    let dpi = GetDpiForWindow(item.hwndItem).max(96);
+    let h = super::layout::scale(20, dpi);
+    FillRect(item.hDC, &item.rcItem, brush(PANEL));
+    let font = SendMessageW(item.hwndItem, WM_GETFONT, None, None);
+    let old = if font.0 != 0 {
+        SelectObject(item.hDC, HGDIOBJ(font.0 as _))
+    } else {
+        HGDIOBJ::default()
+    };
+    let mut label = vec![0u16; (GetWindowTextLengthW(item.hwndItem) + 1).max(1) as usize];
+    let n = GetWindowTextW(item.hwndItem, &mut label) as usize;
+    SetBkMode(item.hDC, TRANSPARENT);
+    SetTextColor(item.hDC, TEXT);
+    for (i, line) in String::from_utf16_lossy(&label[..n])
+        .lines()
+        .take(3)
+        .enumerate()
+    {
+        let r = RECT {
+            top: item.rcItem.top + i as i32 * h,
+            bottom: (item.rcItem.top + (i + 1) as i32 * h).min(item.rcItem.bottom),
+            ..item.rcItem
         };
-        let _ = DrawFocusRect(item.hDC, &focus);
+        text(item.hDC, line, r, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
     }
-    if !previous_font.0.is_null() {
-        SelectObject(item.hDC, previous_font);
+    if !old.0.is_null() {
+        SelectObject(item.hDC, old);
     }
 }

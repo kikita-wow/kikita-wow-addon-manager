@@ -1,2 +1,2 @@
-const ADVANCED_DIGEST: &str = "8b25e51e3f9b98528b91ec3552f2e5bfb3e21b73ce41118deff781dee434056a";
+const ADVANCED_DIGEST: &str = "918a972ecb7cd98b49903363adfacdfd80402bf7ad9e868c3ee27c1a1f008247";
 const ADVANCED_BYTES: &[u8] = include_bytes!("../bundled/kikita-wow-advanced-login-module.zip");

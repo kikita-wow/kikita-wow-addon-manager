@@ -18,7 +18,7 @@ specs = {
         (manager / "target/release/KikitaWoWAddonManager.exe", "KikitaWoWAddonManager.exe"),
         (manager / "target" / source_name, source_name),
     ]),
-    "advanced-login": (addon, "0.1.0", [
+    "advanced-login": (addon, "0.1.1", [
         (addon / "dist/kikita-wow-advanced-login.zip", "kikita-wow-advanced-login.zip"),
         (manager / "bundled/kikita-wow-advanced-login-module.zip", "kikita-wow-advanced-login-module.zip"),
     ]),

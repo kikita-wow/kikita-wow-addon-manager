@@ -1,4 +1,5 @@
 //! Небольшие окна настройки. Кадры существуют только в памяти до завершения мастера.
+use super::super::super::{layout, theme};
 use super::{forget_profiles, preferences, save_calibration, save_setup, selected_profile};
 use kikita_wow_addon_manager::{advanced_state as state, login as runtime};
 use std::{
@@ -31,6 +32,9 @@ struct Wizard {
     hwnd: HWND,
     game: PathBuf,
     controls: Vec<HWND>,
+    positions: Vec<layout::Rect>,
+    font: isize,
+    dpi: u32,
     mode: Mode,
     notice: String,
 }
@@ -118,33 +122,39 @@ unsafe fn create_window(
             hInstance: module,
             lpszClassName: class,
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
-            hbrBackground: HBRUSH((COLOR_WINDOW.0 + 1) as _),
             ..Default::default()
         };
         RegisterClassW(&wc) != 0
     }) {
         return Err("Не удалось зарегистрировать окно мастера.".into());
     }
+    let dpi = windows::Win32::UI::HiDpi::GetDpiForWindow(parent).max(96);
     let hwnd = CreateWindowExW(
         WINDOW_EX_STYLE(0),
         class,
         &HSTRING::from(title),
-        WS_CAPTION | WS_SYSMENU,
+        WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
-        width,
-        height,
+        layout::scale(width, dpi),
+        layout::scale(height, dpi),
         Some(parent),
         None,
         Some(module),
         None,
     )
     .map_err(|e| e.to_string())?;
+    theme::dark_frame(hwnd);
+    let (font, title) = super::super::super::fonts(dpi);
+    let _ = DeleteObject(HGDIOBJ(title as _));
     WIZARD.with(|w| {
         *w.borrow_mut() = Some(Wizard {
             hwnd,
             game: game.into(),
             controls: Vec::new(),
+            positions: Vec::new(),
+            font,
+            dpi,
             mode,
             notice: String::new(),
         })
@@ -177,22 +187,39 @@ unsafe fn child(
     id: isize,
     style: u32,
 ) -> Result<HWND, String> {
+    let class_name = class.to_string().unwrap_or_default();
+    let style = if class_name == "BUTTON" {
+        (style & !0xF) | BS_OWNERDRAW as u32
+    } else {
+        style
+    };
+    let scale = |v| layout::scale(v, win.dpi);
     let h = CreateWindowExW(
         WINDOW_EX_STYLE(0),
         class,
         &HSTRING::from(text),
         WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | style),
-        x,
-        y,
-        wid,
-        hei,
+        scale(x),
+        scale(y),
+        scale(wid),
+        scale(hei),
         Some(win.hwnd),
         Some(HMENU(id as _)),
         None,
         None,
     )
     .map_err(|e| e.to_string())?;
+    SendMessageW(
+        h,
+        WM_SETFONT,
+        Some(WPARAM(win.font as usize)),
+        Some(LPARAM(0)),
+    );
+    if class_name == "EDIT" {
+        theme::surface(h, theme::Surface::Input);
+    }
     win.controls.push(h);
+    win.positions.push(layout::Rect::new(x, y, wid, hei));
     Ok(h)
 }
 unsafe fn label(
@@ -215,10 +242,24 @@ unsafe fn button(
 ) -> Result<(), String> {
     child(win, w!("BUTTON"), text, x, y, w, 32, id, WS_TABSTOP.0).map(|_| ())
 }
+unsafe fn primary_button(
+    win: &mut Wizard,
+    text: &str,
+    x: i32,
+    y: i32,
+    w: i32,
+    id: isize,
+) -> Result<(), String> {
+    let h = child(win, w!("BUTTON"), text, x, y, w, 32, id, WS_TABSTOP.0)?;
+    theme::role(h, theme::Role::Primary);
+    Ok(())
+}
 unsafe fn clear_controls(win: &mut Wizard) {
     for h in win.controls.drain(..) {
+        theme::forget(h);
         let _ = DestroyWindow(h);
     }
+    win.positions.clear();
 }
 pub unsafe fn setup(parent: HWND, game: &Path) -> Result<(), String> {
     kikita_wow_addon_manager::validate_game(game)?;
@@ -295,7 +336,7 @@ pub unsafe fn setup(parent: HWND, game: &Path) -> Result<(), String> {
         for h in [wtf, server, account] {
             let _ = SendMessageW(h, EM_SETLIMITTEXT, Some(WPARAM(128)), None);
         }
-        button(win, "Сохранить", 20, 294, 150, 1)?;
+        primary_button(win, "Сохранить", 20, 294, 150, 1)?;
         button(win, "Отмена", 180, 294, 120, 2)?;
         win.mode = Mode::Setup {
             wtf,
@@ -343,21 +384,22 @@ pub unsafe fn confirm(parent: HWND, game: &Path, uninstall: bool) -> Result<(), 
 }
 unsafe fn controls_capture(win: &mut Wizard) -> Result<(), String> {
     clear_controls(win);
-    button(win, "Снять кадр через 5 секунд", 20, 145, 225, 3)?;
+    primary_button(win, "Снять кадр через 5 секунд", 20, 145, 225, 3)?;
     button(win, "Отмена", 255, 145, 120, 2)
 }
 unsafe fn controls_confirm(win: &mut Wizard) -> Result<(), String> {
-    button(win, "Удалить", 20, 125, 130, 1)?;
+    primary_button(win, "Удалить", 20, 125, 130, 1)?;
     button(win, "Отмена", 160, 125, 120, 2)
 }
 unsafe fn controls_select(win: &mut Wizard) -> Result<(), String> {
     clear_controls(win);
     let mut r = RECT::default();
     let _ = GetClientRect(win.hwnd, &mut r);
-    button(win, "Далее", 20, r.bottom - 48, 120, 3)?;
-    button(win, "Пропустить", 150, r.bottom - 48, 130, 4)?;
-    button(win, "Назад", 290, r.bottom - 48, 110, 5)?;
-    button(win, "Отмена", 410, r.bottom - 48, 120, 2)?;
+    let bottom = layout::logical(r.bottom, win.dpi);
+    primary_button(win, "Далее", 20, bottom - 48, 120, 3)?;
+    button(win, "Пропустить", 150, bottom - 48, 130, 4)?;
+    button(win, "Назад", 290, bottom - 48, 110, 5)?;
+    button(win, "Отмена", 410, bottom - 48, 120, 2)?;
     sync_select_controls(win);
     Ok(())
 }
@@ -432,23 +474,31 @@ unsafe fn close(message: Option<String>) {
         let _ = KillTimer(Some(win.hwnd), 1);
         let _ = KillTimer(Some(win.hwnd), 2);
         let _ = DestroyWindow(win.hwnd);
+        for h in win.controls {
+            theme::forget(h);
+        }
+        let _ = DeleteObject(HGDIOBJ(win.font as _));
         RESULT.with(|r| *r.borrow_mut() = Some(message.unwrap_or_default()));
     }
 }
-fn viewport(client: RECT, frame: &runtime::CalibrationFrame) -> (i32, i32, i32, i32) {
-    let aw = (client.right - 40).max(1);
-    let ah = (client.bottom - 140).max(1);
+fn viewport(client: RECT, frame: &runtime::CalibrationFrame, dpi: u32) -> (i32, i32, i32, i32) {
+    let aw = (client.right - layout::scale(40, dpi)).max(1);
+    let ah = (client.bottom - layout::scale(140, dpi)).max(1);
     let scale = (aw as f64 / frame.width as f64).min(ah as f64 / frame.height as f64);
     let w = (frame.width as f64 * scale).max(1.0) as i32;
     let h = (frame.height as f64 * scale).max(1.0) as i32;
-    ((client.right - w) / 2, 80, w, h)
+    ((client.right - w) / 2, layout::scale(80, dpi), w, h)
 }
 fn point(hwnd: HWND, f: &runtime::CalibrationFrame, l: LPARAM) -> Option<(u32, u32)> {
     let mut c = RECT::default();
     unsafe {
         let _ = GetClientRect(hwnd, &mut c);
     }
-    let (x, y, w, h) = viewport(c, f);
+    let (x, y, w, h) = viewport(
+        c,
+        f,
+        unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96) },
+    );
     let px = (l.0 as u16 as i16) as i32;
     let py = ((l.0 >> 16) as u16 as i16) as i32;
     if px < x || py < y || px >= x + w || py >= y + h {
@@ -470,6 +520,12 @@ fn drag_rect(a: (u32, u32), b: (u32, u32)) -> runtime::Rect {
 unsafe fn paint(win: &Wizard) {
     let mut ps = PAINTSTRUCT::default();
     let dc = BeginPaint(win.hwnd, &mut ps);
+    let previous = SelectObject(dc, HGDIOBJ(win.font as _));
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, theme::TEXT);
+    let s = |v| layout::scale(v, win.dpi);
+    let mut client = RECT::default();
+    let _ = GetClientRect(win.hwnd, &mut client);
     let text = match &win.mode {
         Mode::Setup { .. } => String::new(),
         Mode::Confirm { uninstall } => {
@@ -514,10 +570,24 @@ unsafe fn paint(win: &Wizard) {
             }
         }
     };
-    for (i, line) in text.lines().enumerate() {
-        let wide: Vec<u16> = line.encode_utf16().collect();
-        let _ = TextOutW(dc, 20, 12 + i as i32 * 20, &wide);
-    }
+    let bottom = match win.mode {
+        Mode::Capture { .. } => 140,
+        Mode::Confirm { .. } => 118,
+        _ => 56,
+    };
+    let mut bounds = RECT {
+        left: s(20),
+        top: s(12),
+        right: client.right - s(20),
+        bottom: s(bottom),
+    };
+    let mut wide: Vec<u16> = text.encode_utf16().collect();
+    DrawTextW(
+        dc,
+        &mut wide,
+        &mut bounds,
+        DT_LEFT | DT_WORDBREAK | DT_NOPREFIX,
+    );
     if let Mode::Select {
         focused,
         selection,
@@ -528,7 +598,7 @@ unsafe fn paint(win: &Wizard) {
     {
         let mut c = RECT::default();
         let _ = GetClientRect(win.hwnd, &mut c);
-        let (x, y, w, h) = viewport(c, focused);
+        let (x, y, w, h) = viewport(c, focused, win.dpi);
         let bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
@@ -578,22 +648,90 @@ unsafe fn paint(win: &Wizard) {
         let _ = DeleteObject(HGDIOBJ(pen.0));
     }
     if !win.notice.is_empty() {
-        let wide: Vec<u16> = win.notice.encode_utf16().collect();
-        let _ = TextOutW(
+        let mut wide: Vec<u16> = win.notice.encode_utf16().collect();
+        let top = if matches!(win.mode, Mode::Setup { .. }) {
+            272
+        } else {
+            58
+        };
+        let mut bounds = RECT {
+            left: s(20),
+            top: s(top),
+            right: client.right - s(20),
+            bottom: s(top + 36),
+        };
+        SetTextColor(dc, theme::MUTED);
+        DrawTextW(
             dc,
-            20,
-            if matches!(win.mode, Mode::Setup { .. }) {
-                272
-            } else {
-                58
-            },
-            &wide,
+            &mut wide,
+            &mut bounds,
+            DT_LEFT | DT_WORDBREAK | DT_NOPREFIX,
         );
     }
+    SelectObject(dc, previous);
     let _ = EndPaint(win.hwnd, &ps);
 }
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    match msg {
+        WM_ERASEBKGND => {
+            let mut r = RECT::default();
+            let _ = GetClientRect(hwnd, &mut r);
+            FillRect(HDC(w.0 as _), &r, theme::brush(theme::PAGE));
+            return LRESULT(1);
+        }
+        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORBTN => {
+            return theme::control_color(HWND(l.0 as _), HDC(w.0 as _));
+        }
+        WM_DRAWITEM => {
+            theme::draw_button(&*(l.0 as *const windows::Win32::UI::Controls::DRAWITEMSTRUCT));
+            return LRESULT(1);
+        }
+        WM_THEMECHANGED | WM_SETTINGCHANGE => {
+            theme::dark_frame(hwnd);
+        }
+        WM_DPICHANGED => {
+            let dpi = (w.0 & 0xffff) as u32;
+            WIZARD.with(|slot| {
+                if let Ok(mut slot) = slot.try_borrow_mut() {
+                    if let Some(win) = slot.as_mut() {
+                        let (font, title) = super::super::super::fonts(dpi);
+                        let _ = DeleteObject(HGDIOBJ(title as _));
+                        let old = std::mem::replace(&mut win.font, font);
+                        win.dpi = dpi;
+                        for (&h, &r) in win.controls.iter().zip(&win.positions) {
+                            super::super::super::place_rect(h, dpi, r);
+                            SendMessageW(
+                                h,
+                                WM_SETFONT,
+                                Some(WPARAM(font as usize)),
+                                Some(LPARAM(0)),
+                            );
+                        }
+                        let _ = DeleteObject(HGDIOBJ(old as _));
+                        let r = *(l.0 as *const RECT);
+                        let _ = SetWindowPos(
+                            hwnd,
+                            None,
+                            r.left,
+                            r.top,
+                            r.right - r.left,
+                            r.bottom - r.top,
+                            SWP_NOZORDER | SWP_NOACTIVATE,
+                        );
+                        let _ = RedrawWindow(
+                            Some(hwnd),
+                            None,
+                            None,
+                            RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+                        );
+                    }
+                }
+            });
+            return LRESULT(0);
+        }
+        _ => {}
+    }
     if msg == WM_CLOSE {
         close(None);
         return LRESULT(0);

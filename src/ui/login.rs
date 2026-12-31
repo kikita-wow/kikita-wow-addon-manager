@@ -4,7 +4,7 @@ mod wizard;
 pub fn wizard_window() -> Option<HWND> {
     wizard::window()
 }
-use super::super::{layout::Layout, place, set};
+use super::super::{layout::Layout, place_rect, set};
 use super::{button, label};
 use kikita_wow_addon_manager::{advanced_state as state, login as runtime, modules};
 use std::{
@@ -58,7 +58,8 @@ impl Views {
         let calibrate = button(parent, "Калибровать", 214, 240, 145, 51);
         let launch = button(parent, "Запустить WoW", 368, 240, 145, 52);
         let forget = button(parent, "Забыть пароль", 36, 292, 170, 53);
-        let remove = button(parent, "Удалить модуль", 214, 292, 145, 54);
+        let remove = button(parent, "Удалить Advanced Login", 214, 292, 180, 54);
+        super::super::theme::role(setup, super::super::theme::Role::Primary);
         let controls = vec![
             status,
             setup,
@@ -96,6 +97,7 @@ impl Views {
         self.stop();
         self.game = game.to_owned();
         self.last_check = None;
+        self.refresh_installed();
     }
     pub fn installed(&self) -> bool {
         self.installed
@@ -116,6 +118,10 @@ impl Views {
         self.installed = modules::root()
             .and_then(|p| modules::advanced_installed(&p))
             .is_ok_and(|p| p.is_some());
+        // Отзыв сохранённого пароля доступен и после удаления пакета программы.
+        self.installed |=
+            state::load_profiles().is_ok_and(|p| selected_profile(&self.game, &p).is_some());
+        self.installed |= modules::root().is_ok_and(|p| p.join(modules::ADVANCED_ID).exists());
         if !self.installed {
             self.visible = false;
             self.stop();
@@ -156,28 +162,34 @@ impl Views {
         set(self.status, &text);
     }
     pub unsafe fn layout(&self, l: Layout, dpi: u32) {
-        let width = l.width - 72;
-        place(self.status, dpi, 36, 160, width, 62);
-        place(self.setup, dpi, 36, 240, 170, 36);
-        place(self.calibrate, dpi, 214, 240, 145, 36);
-        place(self.launch, dpi, 368, 240, 145, 36);
-        place(self.forget, dpi, 36, 292, 170, 36);
-        place(self.remove, dpi, 214, 292, 145, 36);
-        place(self.controls[6], dpi, 36, 128, width, 26);
-        place(self.controls[7], dpi, 36, 351, width, 35);
-    }
-    pub unsafe fn visibility(&self, disabled: bool) {
-        for h in &self.controls {
-            let _ = ShowWindow(*h, if self.visible { SW_SHOW } else { SW_HIDE });
-        }
-        let active = self.installed && !disabled && !self.busy() && !self.running();
-        for h in [
+        place_rect(self.status, dpi, l.section_state());
+        let buttons = l.section_buttons(&[170, 145, 145, 170, 180]);
+        for (h, r) in [
             self.setup,
             self.calibrate,
             self.launch,
             self.forget,
             self.remove,
-        ] {
+        ]
+        .into_iter()
+        .zip(buttons)
+        {
+            place_rect(h, dpi, r);
+        }
+        place_rect(self.controls[6], dpi, l.section_title());
+        // Подсказка над кнопками общая для всех размеров окна.
+        place_rect(self.controls[7], dpi, l.section_hint());
+    }
+    pub unsafe fn visibility(&self, disabled: bool, can_run: bool) {
+        for h in &self.controls {
+            let _ = ShowWindow(*h, if self.visible { SW_SHOW } else { SW_HIDE });
+        }
+        let active = self.installed && !disabled && !self.busy() && !self.running();
+        for h in [self.setup, self.calibrate, self.launch] {
+            let _ = EnableWindow(h, active && can_run);
+        }
+        // Отзыв и удаление не требуют совместимого игрового пакета.
+        for h in [self.forget, self.remove] {
             let _ = EnableWindow(h, active);
         }
     }
@@ -219,7 +231,7 @@ impl Views {
                         .ok_or("Аддон отсутствует в каталоге.")?;
                     if addon.version != modules::advanced_bundle().version
                         || kikita_wow_addon_manager::installed(game, &game_addon).as_deref()
-                            != Some("0.1.0")
+                            != Some(modules::ADVANCED_VERSION)
                     {
                         return Err(
                             "Обновите игровой аддон и настольный модуль Advanced Login.".into()

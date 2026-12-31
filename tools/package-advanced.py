@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 manifest = {
     "format": "kikita-desktop-module", "formatVersion": 1,
     "id": "advanced-login", "title": "Kikita WoW Advanced Login",
-    "version": "0.1.0", "apiVersion": 1, "implementation": "0.1.0",
+    "version": "0.1.1", "apiVersion": 1, "implementation": "0.1.1",
     "resources": "advanced-login-wincred-v1",
 }
 output = root / "bundled/kikita-wow-advanced-login-module.zip"

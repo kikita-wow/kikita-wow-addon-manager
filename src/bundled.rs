@@ -3,33 +3,33 @@ use crate::Release;
 pub fn release(folder: &str) -> Option<Release> {
     let (version, digest, bytes): (&str, &str, &'static [u8]) = match folder {
         "KikitaWoWVoiceInput" => (
-            "0.4.0",
-            "169b8b4edb116928e061e607b0a53f184f7bd249b96f8de36ea18e743e46ef59",
+            "0.4.1",
+            "44ffd6e3522e58eaa701631df402c712f03ad1437eeb0ddbf4d36b9e2e5988e8",
             include_bytes!("../bundled/kikita-wow-voice-input.zip"),
         ),
         "KikitaWoWWhoFilter" => (
-            "0.3.0",
-            "3d57a0d90736aff4dc5f9fcc16d9f20c8310af535988c98cbda3c40f397fe2b7",
+            "0.3.1",
+            "a42d8519c1795865fc7eb97e679af33e26c34563805935ccffee8172bf6e7ec7",
             include_bytes!("../bundled/kikita-wow-who-filter.zip"),
         ),
         "KikitaWoWInventory" => (
-            "0.3.0",
-            "d8c70f5427ef2a4d0217d4f08ce063198d3066c2877b700f4e39cac38951dd94",
+            "0.3.1",
+            "054288479a172926f9f3144b2cdfe7b8ea84f7ac98b3cc63a8437acee2967df6",
             include_bytes!("../bundled/kikita-wow-inventory.zip"),
         ),
         "KikitaWoWAddonCenter" => (
-            "0.3.0",
-            "4f04c4c182c7ee1481576b6c1b455a7db953450d83892c1b68bb71c775027e06",
+            "0.3.1",
+            "ca68a2946b7fe939ae4e8b7b3d4e3cdd99f88b4a9bb176a89b9e4f975c78bb3d",
             include_bytes!("../bundled/kikita-wow-addon-center.zip"),
         ),
         "KikitaWoWUI" => (
-            "0.2.0",
-            "be5e5dc9011d5d23720949e1b28f0b4ab2f443bee32052e5a63d6e38f7c16dc1",
+            "0.2.1",
+            "45eb11eea51c6788f8fb945234385a1da1bde89b4530c21166e021ffd10e891a",
             include_bytes!("../bundled/kikita-wow-ui.zip"),
         ),
         "KikitaWoWAdvancedLogin" => (
-            "0.1.0",
-            "640a388ca0af2937f33dbe3609d642edecfb82beb7d384c04f7a2fd6ecbe5c13",
+            "0.1.1",
+            "2dd48b91c3ed64928aea3743a29d028f72ba013f2e1af0bf74025cb5b7775b49",
             include_bytes!("../bundled/kikita-wow-advanced-login.zip"),
         ),
         _ => return None,
