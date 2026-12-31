@@ -22,6 +22,17 @@ pub struct Manifest {
 }
 
 pub const VOICE_ID: &str = "voice-input";
+pub const ADVANCED_ID: &str = "advanced-login";
+include!("advanced_bundle.rs");
+
+pub fn advanced_bundle() -> Release {
+    Release {
+        version: "0.1.0".into(),
+        url: String::new(),
+        digest: ADVANCED_DIGEST.into(),
+        bundled: Some(ADVANCED_BYTES),
+    }
+}
 
 pub fn root() -> Res<PathBuf> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -51,7 +62,21 @@ pub fn voice_latest() -> Res<Release> {
     })
 }
 
-fn compatible(m: &Manifest) -> Res<()> {
+fn compatible(m: &Manifest, id: &str) -> Res<()> {
+    if id == ADVANCED_ID {
+        if m.format == "kikita-desktop-module"
+            && m.format_version == 1
+            && m.api_version == 1
+            && m.id == ADVANCED_ID
+            && m.title == "Kikita WoW Advanced Login"
+            && m.implementation == "0.1.0"
+            && m.resources == "advanced-login-wincred-v1"
+            && crate::version(&m.version).is_some()
+        {
+            return Ok(());
+        }
+        return Err("Пакет Advanced Login несовместим с этой версией программы".into());
+    }
     if m.format != "kikita-desktop-module"
         || m.format_version != 1
         || m.api_version != 1
@@ -66,7 +91,7 @@ fn compatible(m: &Manifest) -> Res<()> {
     Ok(())
 }
 
-fn read_package(path: &Path, expected_version: &str) -> Res<Manifest> {
+fn read_package(path: &Path, expected_version: &str, id: &str) -> Res<Manifest> {
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     if zip.len() != 2 {
@@ -103,12 +128,12 @@ fn read_package(path: &Path, expected_version: &str) -> Res<Manifest> {
     if !license || manifest.version != expected_version {
         return Err("Версия пакета модуля не совпала с релизом".into());
     }
-    compatible(&manifest)?;
+    compatible(&manifest, id)?;
     Ok(manifest)
 }
 
-fn checked_directory(root: &Path) -> Res<PathBuf> {
-    let dir = root.join(VOICE_ID);
+fn checked_directory(root: &Path, id: &str) -> Res<PathBuf> {
+    let dir = root.join(id);
     if has_link(&dir) {
         return Err("Папка модуля содержит ссылку или junction".into());
     }
@@ -128,7 +153,13 @@ fn checked_directory(root: &Path) -> Res<PathBuf> {
 }
 
 pub fn installed(root: &Path) -> Res<Option<Manifest>> {
-    let file = checked_directory(root)?.join("module.json");
+    installed_for(root, VOICE_ID)
+}
+pub fn advanced_installed(root: &Path) -> Res<Option<Manifest>> {
+    installed_for(root, ADVANCED_ID)
+}
+fn installed_for(root: &Path, id: &str) -> Res<Option<Manifest>> {
+    let file = checked_directory(root, id)?.join("module.json");
     if !file.exists() {
         return Ok(None);
     }
@@ -137,7 +168,7 @@ pub fn installed(root: &Path) -> Res<Option<Manifest>> {
     }
     let m: Manifest = serde_json::from_slice(&fs::read(file).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    compatible(&m)?;
+    compatible(&m, id)?;
     Ok(Some(m))
 }
 
@@ -148,7 +179,19 @@ pub fn install(
     provision: impl FnOnce() -> Res<()>,
     progress: impl Fn(String),
 ) -> Res<Manifest> {
-    let target = checked_directory(root)?;
+    install_for(root, VOICE_ID, release, provision, progress)
+}
+pub fn advanced_install(root: &Path) -> Res<Manifest> {
+    install_for(root, ADVANCED_ID, &advanced_bundle(), || Ok(()), |_| {})
+}
+fn install_for(
+    root: &Path,
+    module_id: &str,
+    release: &Release,
+    provision: impl FnOnce() -> Res<()>,
+    progress: impl Fn(String),
+) -> Res<Manifest> {
+    let target = checked_directory(root, module_id)?;
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
     if has_link(root) {
         return Err("Недопустимая папка модулей".into());
@@ -160,7 +203,7 @@ pub fn install(
     let result = (|| {
         let archive = stage.join("download.zip");
         download(release, &archive, &progress)?;
-        let manifest = read_package(&archive, &release.version)?;
+        let manifest = read_package(&archive, &release.version, module_id)?;
         fs::remove_file(&archive).map_err(|e| e.to_string())?;
         provision()?;
         fs::write(
@@ -168,7 +211,7 @@ pub fn install(
             serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
-        checked_directory(root)?;
+        checked_directory(root, module_id)?;
         let existed = target.exists();
         if existed {
             fs::rename(&target, &backup).map_err(|e| e.to_string())?;
@@ -198,7 +241,13 @@ pub fn install(
 
 /// Настройки и модель разделяются с прежним Voice и остаются на месте.
 pub fn remove(root: &Path) -> Res<()> {
-    let dir = checked_directory(root)?;
+    remove_for(root, VOICE_ID)
+}
+pub fn advanced_remove(root: &Path) -> Res<()> {
+    remove_for(root, ADVANCED_ID)
+}
+fn remove_for(root: &Path, id: &str) -> Res<()> {
+    let dir = checked_directory(root, id)?;
     if !dir.exists() {
         return Ok(());
     }
@@ -213,10 +262,12 @@ pub fn remove(root: &Path) -> Res<()> {
 mod tests {
     use super::*;
     fn temp() -> PathBuf {
+        static ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         std::env::temp_dir().join(format!(
-            "kikita-modules-test-{}-{}",
+            "kikita-modules-test-{}-{}-{}",
             std::process::id(),
-            crate::stamp()
+            crate::stamp(),
+            ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ))
     }
     #[test]
@@ -233,6 +284,18 @@ mod tests {
         install(&root, &release, || Ok(()), |_| {}).unwrap();
         remove(&root).unwrap();
         assert!(installed(&root).unwrap().is_none());
+        let _ = fs::remove_dir_all(root);
+    }
+    #[test]
+    fn advanced_module_is_separate_and_removable() {
+        let root = temp();
+        let first = advanced_install(&root).unwrap();
+        assert_eq!(first.id, ADVANCED_ID);
+        assert_eq!(advanced_installed(&root).unwrap(), Some(first));
+        assert!(installed(&root).unwrap().is_none());
+        assert!(install(&root, &advanced_bundle(), || Ok(()), |_| {}).is_err());
+        advanced_remove(&root).unwrap();
+        assert!(advanced_installed(&root).unwrap().is_none());
         let _ = fs::remove_dir_all(root);
     }
 }

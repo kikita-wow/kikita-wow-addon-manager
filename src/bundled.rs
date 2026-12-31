@@ -27,6 +27,11 @@ pub fn release(folder: &str) -> Option<Release> {
             "be5e5dc9011d5d23720949e1b28f0b4ab2f443bee32052e5a63d6e38f7c16dc1",
             include_bytes!("../bundled/kikita-wow-ui.zip"),
         ),
+        "KikitaWoWAdvancedLogin" => (
+            "0.1.0",
+            "640a388ca0af2937f33dbe3609d642edecfb82beb7d384c04f7a2fd6ecbe5c13",
+            include_bytes!("../bundled/kikita-wow-advanced-login.zip"),
+        ),
         _ => return None,
     };
     Some(Release {

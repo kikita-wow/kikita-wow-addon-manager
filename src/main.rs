@@ -27,9 +27,9 @@ mod ui {
         Status(String),
         Done(String),
     }
-    fn voice_package_needed(row: &Row, ready: bool) -> bool {
-        row.addon.folder == "KikitaWoWVoiceInput"
-            && !ready
+    fn module_package_needed(row: &Row, voice_ready: bool, login_ready: bool) -> bool {
+        ((row.addon.folder == "KikitaWoWVoiceInput" && !voice_ready)
+            || (row.addon.folder == "KikitaWoWAdvancedLogin" && !login_ready))
             && row
                 .installed
                 .as_ref()
@@ -213,8 +213,9 @@ mod ui {
     unsafe fn render(s: &State) {
         let l = layout::Layout::new(s.width, s.height, s.rows.len());
         let dpi = s.dpi;
-        let voice = s.views.is_voice();
+        let voice = s.views.is_module();
         let voice_ready = s.views.voice_ready();
+        let login_ready = s.views.advanced_ready();
         place(s.logo, dpi, 24, 14, 42, 42);
         place(s.heading, dpi, 78, 12, s.width - 102, 30);
         place(s.subtitle, dpi, 78, 46, s.width - 102, 24);
@@ -283,7 +284,7 @@ mod ui {
             let _ = ShowWindow(s.boxes[i], if visible { SW_SHOW } else { SW_HIDE });
             let _ = ShowWindow(s.labels[i], if visible { SW_SHOW } else { SW_HIDE });
             theme::checked(s.boxes[i], s.chosen[i]);
-            let needs_module = voice_package_needed(row, voice_ready);
+            let needs_module = module_package_needed(row, voice_ready, login_ready);
             let available = row.available() || needs_module;
             let _ = EnableWindow(s.boxes[i], visible && available && !s.busy);
             set(
@@ -298,10 +299,9 @@ mod ui {
         for control in [s.refresh, s.browse, s.tab] {
             let _ = EnableWindow(control, !s.busy);
         }
-        let selectable =
-            s.rows.iter().enumerate().any(|(i, r)| {
-                (r.available() || voice_package_needed(r, voice_ready)) && s.chosen[i]
-            });
+        let selectable = s.rows.iter().enumerate().any(|(i, r)| {
+            (r.available() || module_package_needed(r, voice_ready, login_ready)) && s.chosen[i]
+        });
         let _ = EnableWindow(s.action, !s.busy && selectable);
         set(s.action, "Установить выбранные");
         if let Ok(parent) = GetParent(s.tab) {
@@ -336,11 +336,14 @@ mod ui {
             return;
         }
         let ready = s.views.voice_ready();
+        let login_ready = s.views.advanced_ready();
         let rows: Vec<_> = s
             .rows
             .iter()
             .enumerate()
-            .filter(|(i, r)| (r.available() || voice_package_needed(r, ready)) && s.chosen[*i])
+            .filter(|(i, r)| {
+                (r.available() || module_package_needed(r, ready, login_ready)) && s.chosen[*i]
+            })
             .map(|(_, r)| r.clone())
             .collect();
         if rows.is_empty() {
@@ -390,6 +393,9 @@ mod ui {
                             )
                             .map(|_| ())
                         })
+                    } else if row.addon.folder == "KikitaWoWAdvancedLogin" {
+                        core::modules::root().and_then(|root| core::modules::advanced_install(&root).map(|_| ()))
+                            .map_err(|e| format!("Игровой аддон установлен, настольный модуль не установлен. Повторите установку: {e}"))
                     } else {
                         Ok(())
                     }
@@ -407,14 +413,14 @@ mod ui {
             return None;
         }
         match w.0 & 0xffff {
-            id @ (11..=13 | 20..=22 | 30..=32 | 40..=43 | 100..=104) => Some(id),
+            id @ (11..=13 | 20..=22 | 30..=32 | 40..=43 | 50..=54 | 100..=199) => Some(id),
             _ => None,
         }
     }
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
         if msg == WM_COMMAND && l.0 != 0 && (w.0 >> 16) == STN_CLICKED as usize {
             let id = w.0 & 0xffff;
-            if (200..205).contains(&id) {
+            if (200..300).contains(&id) {
                 STATE.with(|cell| {
                     if let Some(s) = cell.borrow().as_ref() {
                         if let Some(row) = s.rows.get(id - 200) {
@@ -497,7 +503,7 @@ mod ui {
             WM_VSCROLL | WM_MOUSEWHEEL => {
                 STATE.with(|cell| {
                     if let Some(s) = cell.borrow_mut().as_mut() {
-                        if s.views.is_voice() || (msg == WM_VSCROLL && l.0 != s.scrollbar.0 as isize) { return; }
+                        if s.views.is_module() || (msg == WM_VSCROLL && l.0 != s.scrollbar.0 as isize) { return; }
                         let layout = layout::Layout::new(s.width, s.height, s.rows.len());
                         let offset = if msg == WM_MOUSEWHEEL {
                             let delta = ((w.0 >> 16) as u16 as i16) as i32;
@@ -529,8 +535,8 @@ mod ui {
                 if s.views.handle(command.unwrap(), &s.game) { render(s); return; }
                 match command.unwrap() {
                     12 if !s.busy=>check(s),13=>selected(s),
-                    id @ 100..=104 if !s.busy=>{
-                        let index=id-100;s.chosen[index]=!s.chosen[index];render(s);
+                    id @ 100..=199 if !s.busy=>{
+                        let index=id-100;if index<s.chosen.len() { s.chosen[index]=!s.chosen[index];render(s); }
                     },_=>{}
                 }
             }}),
@@ -558,13 +564,22 @@ mod ui {
                 for event in events {match event {
                     Event::Rows(rows)=>{
                         s.rows=rows;s.busy=false;s.rx=None;
-                        for (i,r) in s.rows.iter().enumerate() {if !r.available() && !voice_package_needed(r, s.views.voice_ready()){s.chosen[i]=false;}}
+                        for (i,r) in s.rows.iter().enumerate() {if !r.available() && !module_package_needed(r, s.views.voice_ready(), s.views.advanced_ready()){s.chosen[i]=false;}}
                         set(s.status,"Проверка завершена. Отметьте аддоны и нажмите кнопку установки или обновления.");render(s);
                     },
                     Event::Status(message)=>set(s.status,&message),
                     Event::Done(message)=>{s.busy=false;s.rx=None;s.views.refresh_installed();for row in &mut s.rows {row.installed=core::installed(&s.game,&row.addon);}set(s.status,&message);render(s);}
                 }}
             }}),
+            n if n == WM_APP + 1 => {
+                STATE.with(|cell| if let Some(s)=cell.borrow_mut().as_mut() {
+                    if !s.busy && !s.views.handle(52,&s.game) {
+                        set(s.status,"Advanced Login не установлен. Выберите папку игры и установите аддон.");
+                    }
+                    render(s);
+                });
+                return LRESULT(0);
+            },
             WM_CLOSE=>{
                 let (busy, closed)=STATE.with(|cell|cell.borrow().as_ref().map_or((false,true),|s|(s.installing && s.busy || s.views.module_busy(),s.views.closed())));
                 if busy {STATE.with(|cell|if let Some(s)=cell.borrow().as_ref(){set(s.status,"Дождитесь завершения текущей операции.");});}
@@ -868,7 +883,7 @@ mod ui {
                 18,
                 SBS_VERT as u32 | WS_TABSTOP.0,
             );
-            let views = desktop::Views::new(window, status);
+            let mut views = desktop::Views::new(window, status);
             views.set_game(&game);
             let addon_controls = vec![path, browse, tab, footer, refresh, action];
             let mut client = RECT::default();
@@ -909,15 +924,21 @@ mod ui {
                 let mut state = cell.borrow_mut();
                 let s = state.as_mut().unwrap();
                 render(s);
-                if !s.game.as_os_str().is_empty() {
+                if !s.game.as_os_str().is_empty()
+                    && !std::env::args_os().any(|a| a == "--launch-game")
+                {
                     check(s);
                 }
             });
             SetTimer(Some(window), 1, 150, None);
             let _ = ShowWindow(window, SW_SHOW);
+            if std::env::args_os().any(|a| a == "--launch-game") {
+                let _ = PostMessageW(Some(window), WM_APP + 1, WPARAM(0), LPARAM(0));
+            }
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
-                if !IsDialogMessageW(window, &msg).as_bool() {
+                let dialog = desktop::wizard_window().unwrap_or(window);
+                if !IsDialogMessageW(dialog, &msg).as_bool() {
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }

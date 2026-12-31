@@ -38,5 +38,13 @@
     "toc": "KikitaWoWUI.toc",
     "kind": "addon",
     "asset": "kikita-wow-ui.zip"
+  },
+  {
+    "name": "Kikita WoW Advanced Login",
+    "repo": "kikita-wow/kikita-wow-advanced-login",
+    "folder": "KikitaWoWAdvancedLogin",
+    "toc": "KikitaWoWAdvancedLogin.toc",
+    "kind": "addon",
+    "asset": "kikita-wow-advanced-login.zip"
   }
 ]
