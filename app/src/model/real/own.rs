@@ -68,16 +68,17 @@ impl Shortcuts {
         for dir in &self.dirs {
             collect(dir, 3, &mut links);
         }
-        let own = kikita_game::platform::path_key(&self.exe);
+        /* один файл бывает записан коротким и полным путём: сравниваем полные */
+        let key = |path: &Path| {
+            let full = kikita_game::platform::canonical(path);
+            kikita_game::platform::path_key(full.as_deref().unwrap_or(path))
+        };
+        let own = key(&self.exe);
         let targets = crate::platform::link_targets(&links);
         links
             .into_iter()
             .zip(targets)
-            .filter(|(_, target)| {
-                target
-                    .as_deref()
-                    .is_some_and(|t| kikita_game::platform::path_key(t) == own)
-            })
+            .filter(|(_, target)| target.as_deref().is_some_and(|t| key(t) == own))
             .map(|(link, _)| link)
             .collect()
     }

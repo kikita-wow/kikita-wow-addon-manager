@@ -1,6 +1,6 @@
 // Создаёт tools/sync-ui-kit.mjs из reference/icons.json. Руками не править.
 export global Icons {
-    out property <[string]> names: ["folder", "folder-open", "refresh", "download", "upload", "edit", "update", "arrow-up", "arrow-down", "arrow-left", "arrow-right", "check", "check-circle", "alert", "x", "x-circle", "minus", "plus", "square", "sun", "moon", "monitor", "mic", "key", "lock", "search-users", "search", "bag", "grid", "hub", "palette", "play", "stop", "trash", "journal", "list", "chevron-down", "chevron-up", "chevron-left", "chevron-right", "more", "more-vertical", "external", "shield", "restore", "wifi", "wifi-off", "clock", "info", "gamepad", "gear", "copy", "camera", "crop", "user", "server", "globe"];
+    out property <[string]> names: ["folder", "folder-open", "refresh", "download", "upload", "edit", "update", "arrow-up", "arrow-down", "arrow-left", "arrow-right", "check", "check-circle", "alert", "x", "x-circle", "minus", "plus", "square", "sun", "moon", "monitor", "mic", "key", "lock", "search-users", "search", "bag", "grid", "hub", "palette", "play", "stop", "trash", "github", "heart", "journal", "list", "chevron-down", "chevron-up", "chevron-left", "chevron-right", "more", "more-vertical", "external", "shield", "restore", "wifi", "wifi-off", "clock", "info", "gamepad", "gear", "copy", "user", "server", "globe"];
     public pure function path(n: string) -> string {
         if (n == "folder") { return "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"; }
         if (n == "folder-open") { return "M3 17V7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1M3 17l2.5-6a2 2 0 0 1 1.8-1.2H21l-2.6 7.8A2 2 0 0 1 16.5 19H5a2 2 0 0 1-2-2z"; }
@@ -36,6 +36,8 @@ export global Icons {
         if (n == "play") { return "M7 5v14l12-7z"; }
         if (n == "stop") { return "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z"; }
         if (n == "trash") { return "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"; }
+        if (n == "github") { return "M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"; }
+        if (n == "heart") { return "M12 20.5s-8.5-5-8.5-11A4.75 4.75 0 0 1 12 6.6a4.75 4.75 0 0 1 8.5 2.9c0 6-8.5 11-8.5 11z"; }
         if (n == "journal") { return "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM9 8h6M9 12h6M9 16h4"; }
         if (n == "list") { return "M8.5 6h11.5M8.5 12h11.5M8.5 18h11.5M4 6v0.05M4 12v0.05M4 18v0.05"; }
         if (n == "chevron-down") { return "M6 9l6 6 6-6"; }
@@ -54,8 +56,6 @@ export global Icons {
         if (n == "gamepad") { return "M7 7h10a5 5 0 0 1 5 5.5l-.5 4a2.5 2.5 0 0 1-4.3 1.5L15 16H9l-2.2 2a2.5 2.5 0 0 1-4.3-1.5l-.5-4A5 5 0 0 1 7 7zM7.5 10v3M6 11.5h3M15.5 11v0.05M17.5 13v0.05"; }
         if (n == "gear") { return "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10.3 3h3.4l.5 2.6 2.2 1.3 2.5-.9 1.7 3-2 1.7v2.6l2 1.7-1.7 3-2.5-.9-2.2 1.3-.5 2.6h-3.4l-.5-2.6-2.2-1.3-2.5.9-1.7-3 2-1.7v-2.6l-2-1.7 1.7-3 2.5.9 2.2-1.3z"; }
         if (n == "copy") { return "M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"; }
-        if (n == "camera") { return "M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"; }
-        if (n == "crop") { return "M7 2v15h15M2 7h15v15"; }
         if (n == "user") { return "M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4.5 20.5a7.5 7.5 0 0 1 15 0"; }
         if (n == "server") { return "M5.5 4h13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-13a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13h13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-13a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5zM8 7.5v0.05M8 16.5v0.05"; }
         if (n == "globe") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"; }

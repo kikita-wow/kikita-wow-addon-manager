@@ -492,35 +492,65 @@ fn z14_real_renamed_process() {
     assert!(run_state(&System, &client, &game).blocks());
 }
 
+/// Не тест: этот же файл под именем игры, который просто ждёт.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "запускается из z14_real_process_on_linux"]
+fn sleeper() {
+    std::thread::sleep(Duration::from_secs(60));
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn z14_real_process_on_linux() {
     use kikita_game::platform::System;
     use std::os::unix::process::CommandExt;
     use std::process::Command;
+    use std::time::Instant;
+    const SLEEP: [&str; 3] = ["--ignored", "--exact", "sleeper"];
     let t = Temp::new();
     let game = make_game(&t.0.join("g"));
     let other = make_game(&t.0.join("other"));
-    fs::copy("/bin/sleep", game.join("Wow.exe")).unwrap();
+    let own = std::env::current_exe().unwrap();
+    fs::copy(&own, game.join("Wow.exe")).unwrap();
     let state = |dir| run_state(&System, &wotlk(), dir);
+    // В первые мгновения путь ещё не виден: состояние честно неизвестно.
+    let until = |dir, wanted: RunState| {
+        let end = Instant::now() + Duration::from_secs(10);
+        while state(dir) != wanted && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(state(dir), wanted);
+    };
     assert_eq!(state(&game), RunState::NotRunning);
 
-    let child = Command::new(game.join("Wow.exe"))
-        .arg("60")
-        .spawn()
-        .unwrap();
-    let child = Started(child);
+    let start = || {
+        Command::new(game.join("Wow.exe"))
+            .args(SLEEP)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    };
+    let child = Started(start());
     assert!(state(&game).blocks());
-    assert_eq!(state(&other), RunState::NotRunning);
+    until(&other, RunState::NotRunning);
+    assert!(state(&game).blocks());
     drop(child);
     assert_eq!(state(&game), RunState::NotRunning);
 
+    // Закончилась, но родитель этого ещё не заметил.
+    let mut child = start();
+    child.kill().unwrap();
+    until(&game, RunState::NotRunning);
+    child.wait().unwrap();
+
     // Как под Wine: загрузчик другой, имя игры только в cmdline.
-    let child = Command::new("/bin/sleep")
+    let child = Command::new(&own)
         .arg0(r"C:\Games\WoW\Wow.exe")
-        .arg("60")
+        .args(SLEEP)
+        .stdout(std::process::Stdio::null())
         .spawn()
         .unwrap();
     let _child = Started(child);
-    assert_eq!(state(&game), RunState::Unknown);
+    until(&game, RunState::Unknown);
 }

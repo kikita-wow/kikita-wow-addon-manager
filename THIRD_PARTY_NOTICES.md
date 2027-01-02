@@ -21,6 +21,8 @@ Voice Input включён в программу как библиотека. С
 
 Для сборки Windows x64 встречаются также лицензии Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, 0BSD, Zlib, ISC, BSL-1.0, CC0-1.0, Unicode-3.0, Unlicense и CDLA-Permissive-2.0. Архив соответствующих исходников (`tools/package-source.py`) содержит зависимости в `vendor/rust` с их файлами лицензий и список `DEPENDENCY-NOTICES.txt`. В сам EXE тексты не включены: они идут рядом с ним в релизе, в `THIRD-PARTY-LICENSES.txt`. Файл собирает `tools/collect-licenses.py` по `Cargo.lock` и локальному кэшу Cargo.
 
-Пакеты, опубликованные без файла лицензии (в `THIRD-PARTY-LICENSES.txt` перечислены отдельно, тексты нужно взять из их репозиториев): clipboard-win, lyon_algorithms, lyon_extra, lyon_geom, lyon_path, rspolib, taffy. Тексты лицензий стандартной библиотеки Rust сценарий тоже не собирает.
+Тексты для пакетов, опубликованных без файла лицензии, лежат в `tools/licenses`. Уведомления стандартной библиотеки Rust сценарий берёт из установленного Rust.
+
+Значок GitHub в интерфейсе взят из набора Feather (MIT, © Cole Bemis); GitHub — товарный знак GitHub, Inc.
 
 Логотип Kikita Labs принадлежит владельцу проекта. Названия Blizzard, Warcraft и игровые материалы принадлежат их правообладателям. Проект не связан с Blizzard.

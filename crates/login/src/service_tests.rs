@@ -120,6 +120,9 @@ impl Rig {
             std::process::id(),
             ID.fetch_add(1, Ordering::Relaxed)
         ));
+        // Как в программе: путь игры хранится полным, без коротких имён Windows.
+        fs::create_dir_all(&root).unwrap();
+        let root = kikita_game::platform::canonical(&root).unwrap();
         let dir = root.join("game");
         fs::create_dir_all(dir.join("Data")).unwrap();
         fs::write(dir.join("Data/common.MPQ"), b"fixture").unwrap();

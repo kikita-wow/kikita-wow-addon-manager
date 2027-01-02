@@ -118,6 +118,13 @@ pub fn build(store: &Store, lang: Lang, program: &str, system: &str) -> Report {
 }
 
 /// Только `https://github.com/владелец/имя`.
+/// Имя из адреса страницы на GitHub; чужие и лишние адреса не годятся.
+pub fn author(address: &str) -> Option<&str> {
+    let name = address.strip_prefix("https://github.com/")?;
+    let good = |c: char| c.is_ascii_alphanumeric() || c == '-';
+    (!name.is_empty() && name.chars().all(good)).then_some(name)
+}
+
 pub fn repository(address: &str) -> Option<&str> {
     let rest = address.strip_prefix("https://github.com/")?;
     let (owner, name) = rest.split_once('/')?;
@@ -233,6 +240,20 @@ mod tests {
         let link = link(REPO, &report, "обрезано").unwrap();
         assert!(link.cut && link.url.len() <= URL_LIMIT);
         assert!(link.url.ends_with("%D0%BE"));
+    }
+
+    #[test]
+    fn only_a_github_page_is_the_author() {
+        assert_eq!(author("https://github.com/some-one1"), Some("some-one1"));
+        for bad in [
+            "",
+            "https://github.com/",
+            "https://github.com/a/b",
+            "http://github.com/a",
+            "https://example.org/a",
+        ] {
+            assert!(author(bad).is_none(), "{bad}");
+        }
     }
 
     #[test]

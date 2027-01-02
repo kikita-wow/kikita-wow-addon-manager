@@ -47,6 +47,8 @@ fn catalog(w: &World) -> (Server, Sources) {
     let sources = Sources {
         repository: String::new(),
         contact: String::new(),
+        author: String::new(),
+        support: String::new(),
         catalog: vec![format!("{url}/versions.json")],
         keys: vec![public],
         min_serial: 0,

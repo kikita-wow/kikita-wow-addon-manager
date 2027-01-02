@@ -120,6 +120,12 @@ pub struct Settings {
     /// Почта для тех, у кого нет GitHub.
     #[serde(default)]
     pub contact: String,
+    /// Страница автора на GitHub для нижней панели; пусто — ссылки нет.
+    #[serde(default)]
+    pub author: String,
+    /// Страница для донатов; пусто — кнопки нет.
+    #[serde(default)]
+    pub support: String,
 }
 
 fn yes() -> bool {

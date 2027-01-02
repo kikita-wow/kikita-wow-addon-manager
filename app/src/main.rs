@@ -258,6 +258,8 @@ fn run(args: args::Args, line: Vec<String>, update: Update) -> Result<(), Fatal>
     let isolated = args.data.is_some();
     let removal = removal_roots(isolated);
     let repository = program.sources.repository.clone();
+    let author = program.sources.author.clone();
+    let support = program.sources.support.clone();
     let contact = program.sources.contact.clone();
     /* вторая копия только показывает уже открытое окно */
     let instance = match &data {
@@ -310,6 +312,8 @@ fn run(args: args::Args, line: Vec<String>, update: Update) -> Result<(), Fatal>
         simulated: args.mock,
         prefs: prefs_dirs,
         repository,
+        author,
+        support,
         contact,
     };
     let controller = Controller::new(&ui, store, start);

@@ -23,6 +23,10 @@ export global AppData {
     in property <EventData> event;
     in property <[JournalRow]> journal;
     in property <int> journal-seq;
+    /// Имя автора на GitHub; пусто — кнопки нет.
+    in property <string> author;
+    /// Есть ли страница для донатов.
+    in property <bool> support;
     in property <[ToastRow]> toasts;
     in property <[PathRow]> paths;
     in property <[PathRow]> found;

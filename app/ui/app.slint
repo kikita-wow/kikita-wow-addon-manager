@@ -189,6 +189,16 @@ export component AppWindow inherits Window {
                             font-size: Theme.fs-sm; color: Theme.text-muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0;
                         }
                     }
+                    if AppData.author != "": Button {
+                        label: AppData.author; icon: "github"; size: "sm"; variant: "ghost"; tip: Tr.t("top.author");
+                        text-color: self.has-hover ? Theme.text-main : Theme.text-muted; weight: 400;
+                        clicked => { Act.run("author", ""); }
+                    }
+                    if AppData.support: Button {
+                        label: Tr.t("top.support"); icon: "heart"; size: "sm"; variant: "ghost"; tip: Tr.t("top.support-tip");
+                        text-color: self.has-hover ? Theme.text-main : Theme.text-muted; weight: 400;
+                        clicked => { Act.run("support", ""); }
+                    }
                     Button {
                         label: Tr.t("top.journal"); icon: "journal"; size: "sm"; variant: "ghost"; focus-key: "journal";
                         text-color: self.has-hover ? Theme.text-main : Theme.text-muted; weight: 400;

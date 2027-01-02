@@ -29,6 +29,9 @@ pub fn processes() -> PlatformResult<Vec<Process>> {
 
 /// `None` — процесс уже закончился.
 fn inspect(dir: &Path, pid: u32) -> Option<Process> {
+    if finished(&fs::read(dir.join("stat")).ok()?) {
+        return None;
+    }
     let cmdline = fs::read(dir.join("cmdline")).ok()?;
     let named = cmdline
         .split(|b| *b == 0)
@@ -56,6 +59,13 @@ fn inspect(dir: &Path, pid: u32) -> Option<Process> {
     Some(Process { pid, name, exe })
 }
 
+/// Процесс закончился и ждёт, пока его заметит родитель: файлы он уже не держит.
+/// Имя в скобках может содержать что угодно, поэтому состояние ищется после последней.
+fn finished(stat: &[u8]) -> bool {
+    let after = stat.iter().rposition(|b| *b == b')').map_or(0, |i| i + 1);
+    matches!(stat[after..].trim_ascii_start().first(), Some(b'Z' | b'X'))
+}
+
 /// Имя из пути Linux или Windows.
 fn file_name(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).into()
@@ -79,6 +89,14 @@ fn mapped_exes(maps: &[u8]) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finished_processes_are_told_by_their_state() {
+        assert!(finished(b"7 (Wow.exe) Z 1 7 7"));
+        assert!(!finished(b"7 (Wow.exe) S 1 7 7"));
+        assert!(!finished(b"7 (a) Z b) R 1 7 7"));
+        assert!(!finished(b""));
+    }
 
     #[test]
     fn exe_paths_from_maps() {

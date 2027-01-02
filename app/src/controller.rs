@@ -112,6 +112,8 @@ pub struct Start {
     pub prefs: Vec<std::path::PathBuf>,
     /// Репозиторий программы и почта из описания источников.
     pub repository: String,
+    pub author: String,
+    pub support: String,
     pub contact: String,
 }
 
@@ -165,6 +167,8 @@ pub struct Controller {
     dialog_words: DialogWords,
     pending_confirm: String,
     repository: String,
+    author: String,
+    support: String,
     contact: String,
     report: Option<Report>,
     /// Данные имитируются.
@@ -195,6 +199,8 @@ impl Controller {
             simulated,
             prefs: prefs_dirs,
             repository,
+            author,
+            support,
             contact,
         } = start;
         let lang = lang_choice.unwrap_or(system_lang);
@@ -276,6 +282,8 @@ impl Controller {
             dialog_words: DialogWords::default(),
             pending_confirm: String::new(),
             repository,
+            author,
+            support,
             contact,
             report: None,
             simulated,
@@ -289,6 +297,12 @@ impl Controller {
             program_listed: false,
         }));
         c.borrow_mut().me = Rc::downgrade(&c);
+        {
+            let c = c.borrow();
+            let data = ui.global::<AppData>();
+            data.set_author(s(report::author(&c.author).unwrap_or_default()));
+            data.set_support(c.support.starts_with("https://"));
+        }
 
         let words = ui.global::<Tr>();
         words.on_get(|_, key| s(tr(CURRENT.get(), &key)));
@@ -677,6 +691,14 @@ impl Controller {
         }
     }
 
+    fn open_page(&mut self, address: &str) {
+        /* имитация не трогает браузер */
+        if !self.simulated && address.starts_with("https://") && !crate::platform::open_url(address)
+        {
+            self.toast("report.failed", "warn");
+        }
+    }
+
     fn open_profile(&mut self) {
         if self.deny_toast(Can::SaveProfile) {
             return;
@@ -888,6 +910,8 @@ impl Controller {
             "check" => {
                 let _ = self.store.check();
             }
+            "author" => self.open_page(&self.author.clone()),
+            "support" => self.open_page(&self.support.clone()),
             "journal" => app.set_journal_open(!app.get_journal_open()),
             "install-all" => {
                 if self.store.program_in_all() {
