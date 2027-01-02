@@ -8,16 +8,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --locked -p kikita-game
-  build:
+  lint:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: lint-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: lint-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-
       - run: node tools/sync-voice.mjs --check
       - run: node tools/sync-bundled.mjs --check
       - run: node tools/sync-ui-kit.mjs --check
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: test-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-
       - run: cargo test --workspace --locked
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: build-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-
       - run: cargo build --release --locked
       - run: python tools/collect-licenses.py
       - uses: actions/upload-artifact@v4

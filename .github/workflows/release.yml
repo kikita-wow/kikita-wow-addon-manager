@@ -7,8 +7,9 @@ on:
 permissions:
   contents: read
 concurrency: release
+# Без кеша: выпускаемый файл всегда собирается с нуля.
 jobs:
-  build:
+  lint:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +18,15 @@ jobs:
       - run: node tools/sync-ui-kit.mjs --check
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
       - run: cargo test --workspace --locked
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
       - run: cargo build --release --locked
       - run: cargo fetch --locked
       - run: python tools/package-source.py
@@ -36,7 +45,7 @@ jobs:
           if-no-files-found: error
   # Отдельное задание: скрипты сборки и зависимостей выполняются без доступа к ключу.
   publish:
-    needs: build
+    needs: [lint, test, build]
     runs-on: windows-latest
     environment: release
     permissions:

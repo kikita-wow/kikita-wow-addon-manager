@@ -1,5 +1,9 @@
 # Kikita WoW 1.0.0
 
+Скачайте **KikitaWoWAddonManager.exe** и запустите, устанавливать не нужно. Windows 10/11 x64, WoW 3.3.5a. Если Windows покажет «Неизвестный издатель», нажмите «Подробнее» → «Выполнить в любом случае»: у программы пока нет платной подписи.
+
+Download **KikitaWoWAddonManager.exe** and run it, no installation needed. Windows 10/11 x64, WoW 3.3.5a. If Windows says "Unknown publisher", click "More info" → "Run anyway": the program has no paid signature yet.
+
 ## Что нового
 
 - Новое окно: все аддоны на одном экране, светлая и тёмная темы, русский и английский.
