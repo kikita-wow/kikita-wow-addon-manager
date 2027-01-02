@@ -27,3 +27,5 @@ Download **KikitaWoWAddonManager.exe** and run it, no installation needed. Windo
 - Remove a single addon or everything from the program.
 
 To move from 0.4.2, close the old program and replace its file with the new one.
+
+[Code signing policy](https://github.com/kikita-wow/kikita-wow-addon-manager#code-signing-policy) (SignPath Foundation) · [Privacy policy](https://github.com/kikita-wow/kikita-wow-addon-manager#privacy-policy)
