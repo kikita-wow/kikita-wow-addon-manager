@@ -1,0 +1,328 @@
+// Поля и выбор.
+import { Theme } from "theme.slint";
+import { Ui } from "ui.slint";
+import { Press } from "press.slint";
+import { Icon } from "icon.slint";
+
+// Кольцо фокуса поля: box-shadow 0 0 0 2px accent-soft.
+component Glow inherits Rectangle {
+    x: -2px; y: -2px;
+    border-width: 2px;
+    border-color: Theme.accent-soft;
+    border-radius: Theme.radius-sm + 2px;
+}
+
+export component Input inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> error;
+    in property <string> placeholder;
+    in property <string> size; // sm, "", lg
+    in property <bool> password;
+    in property <bool> live: true;
+    in property <bool> preview-focus;
+    in-out property <string> value;
+    callback accepted;
+    public function grab() { field.focus(); }
+    property <length> pad: size == "sm" ? Theme.space-2 : size == "lg" ? Theme.space-3 : 10px;
+    spacing: 6px;
+    if root.label != "": Text { text: root.label; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+    box := Rectangle {
+        height: root.size == "sm" ? Theme.ctrl-h-sm : root.size == "lg" ? Theme.ctrl-h-lg : Theme.ctrl-h;
+        border-radius: Theme.radius-sm;
+        border-width: 1px;
+        background: Theme.bg-input;
+        border-color: root.error != "" ? Theme.danger : field.has-focus || hover.has-hover || root.preview-focus ? Theme.accent-border : Theme.border-strong;
+        opacity: root.live ? 1 : 0.45;
+        if field.has-focus || root.preview-focus: Glow { width: parent.width + 4px; height: parent.height + 4px; }
+        hover := TouchArea { mouse-cursor: root.live ? MouseCursor.text : MouseCursor.not-allowed; }
+        if root.value == "" && root.placeholder != "": Text { x: root.pad; width: parent.width - 2 * root.pad; height: parent.height; text: root.placeholder; font-size: field.font-size; color: Theme.text-muted; vertical-alignment: center; overflow: elide; }
+        field := TextInput {
+            x: root.pad;
+            width: parent.width - 2 * root.pad;
+            height: parent.height;
+            text <=> root.value;
+            enabled: root.live;
+            input-type: root.password ? InputType.password : InputType.text;
+            font-size: root.size == "sm" ? Theme.fs-sm : root.size == "lg" ? Theme.fs-md : Theme.fs;
+            color: Theme.text-main;
+            vertical-alignment: center;
+            single-line: true;
+            selection-background-color: Theme.accent-fill;
+            selection-foreground-color: Theme.on-accent;
+            accepted => { root.accepted(); }
+        }
+    }
+    if root.hint != "": Text { text: root.hint; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+    if root.error != "": HorizontalLayout {
+        spacing: Theme.space-1;
+        Icon { name: "alert"; size: 14px; color: Theme.danger-text; }
+        Text { text: root.error; font-size: Theme.fs-sm; color: Theme.danger-text; wrap: word-wrap; }
+    }
+}
+
+// Правка названия на месте: фокус и выделение сразу; Escape — отмена, уход фокуса — сохранить.
+export component InlineEdit inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    callback edited(string);
+    callback finish(bool);
+    height: Theme.ctrl-h-sm;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    background: Theme.bg-input;
+    border-color: Theme.accent-border;
+    Glow { width: parent.width + 4px; height: parent.height + 4px; }
+    FocusScope {
+        x: Theme.space-2; width: parent.width - 2 * Theme.space-2;
+        // Escape не принят полем ввода и приходит сюда
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.finish(false); return accept; }
+            return reject;
+        }
+        field := TextInput {
+            width: 100%; height: 100%;
+            text: root.text;
+            font-size: Theme.fs-sm; color: Theme.text-main;
+            vertical-alignment: center; single-line: true;
+            selection-background-color: Theme.accent-fill;
+            selection-foreground-color: Theme.on-accent;
+            accessible-label: root.label;
+            init => { root.edited(self.text); self.focus(); self.select-all(); }
+            edited => { root.edited(self.text); }
+            accepted => { root.finish(true); }
+            changed has-focus => { if (!self.has-focus) { root.finish(true); } }
+        }
+    }
+}
+
+export component TextArea inherits Rectangle {
+    in-out property <string> value <=> field.text;
+    in property <bool> off;
+    in property <bool> error;
+    min-height: 78px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    background: Theme.bg-input;
+    border-color: error ? Theme.danger : field.has-focus || hover.has-hover ? Theme.accent-border : Theme.border-strong;
+    opacity: off ? 0.45 : 1;
+    if field.has-focus: Glow { width: parent.width + 4px; height: parent.height + 4px; }
+    hover := TouchArea { mouse-cursor: text; }
+    field := TextInput {
+        x: 10px; y: Theme.space-2;
+        width: parent.width - 20px;
+        height: parent.height - 2 * Theme.space-2;
+        enabled: !root.off;
+        single-line: false;
+        wrap: word-wrap;
+        font-family: Theme.font-mono;
+        font-size: Theme.fs-sm;
+        color: Theme.text-main;
+        selection-background-color: Theme.accent-fill;
+        selection-foreground-color: Theme.on-accent;
+    }
+}
+
+export component Check inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> mixed;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border-width: 1px;
+    background: checked || mixed ? Theme.accent-fill : Theme.bg-input;
+    border-color: checked || mixed ? Theme.accent-fill : Theme.border-strong;
+    if root.checked && !root.mixed: Icon { name: "check"; size: 14px; color: Theme.on-accent; thickness: 2px; }
+    if root.mixed: Rectangle { width: 8px; height: 2px; background: Theme.on-accent; }
+}
+
+// Чекбокс или радио с подписью: вся строка нажимается.
+export component CheckRow inherits Press {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> mixed;
+    in property <bool> radio;
+    ring-offset: 0px;
+    border-radius: Theme.radius-sm;
+    height: line.preferred-height;
+    opacity: root.disabled ? 0.45 : 1;
+    accessible-role: AccessibleRole.checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    line := HorizontalLayout {
+        padding-top: Theme.space-1; padding-bottom: Theme.space-1;
+        spacing: Theme.space-2;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            if !root.radio: Check { checked: root.checked; mixed: root.mixed; }
+            if root.radio: Rectangle {
+                width: 16px; height: 16px; border-radius: 8px; border-width: 1px;
+                background: Theme.bg-input;
+                border-color: root.checked ? Theme.accent-fill : Theme.border-strong;
+                if root.checked: Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.accent-fill; }
+            }
+        }
+        Text { text: root.label; font-size: Theme.fs; color: Theme.text-main; vertical-alignment: center; }
+    }
+}
+
+// Переключатель с подписью и пояснением: вся строка нажимается.
+export component SwitchRow inherits Press {
+    in property <string> label;
+    in property <string> note;
+    in property <bool> checked;
+    height: line.preferred-height;
+    ring-offset: 0px;
+    no-ring: true;
+    border-radius: Theme.radius-sm;
+    opacity: root.disabled ? 0.45 : 1;
+    accessible-role: AccessibleRole.checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    line := HorizontalLayout {
+        padding-top: Theme.space-1; padding-bottom: Theme.space-1;
+        spacing: Theme.space-2;
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 36px; height: 20px;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: root.has-hover ? Theme.accent-border : root.checked ? Theme.accent-fill : Theme.border-strong;
+                background: root.checked ? Theme.accent-fill : Theme.bg-input;
+                animate background, border-color { duration: Theme.dur; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+                Rectangle {
+                    x: root.checked ? 19px : 3px;
+                    y: 3px;
+                    width: 14px; height: 14px; border-radius: 7px;
+                    background: root.checked ? Theme.on-accent : Theme.text-muted;
+                    animate x, background { duration: Theme.dur; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+                }
+                if root.show-focus: Rectangle { x: -4px; y: -4px; width: 44px; height: 28px; border-radius: 14px; border-width: 2px; border-color: Theme.accent-border; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.label; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; }
+            if root.note != "": Text { text: root.note; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+}
+
+// Ползунок; range — два бегунка. Стрелки двигают верхний, с Shift — нижний.
+export component Slider inherits VerticalLayout {
+    in property <string> label;
+    in property <float> minimum;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <bool> range;
+    in property <bool> off;
+    in-out property <float> low;
+    in-out property <float> value;
+    callback changed-by-user;
+    function ratio(v: float) -> float { return clamp((v - minimum) / max(0.001, maximum - minimum), 0, 1); }
+    function snap(v: float) -> float { return clamp(minimum + round((v - minimum) / step) * step, minimum, maximum); }
+    function put(second: bool, v: float) {
+        if (second) { root.low = min(root.snap(v), root.value); }
+        else { root.value = max(root.snap(v), root.range ? root.low : root.minimum); }
+        root.changed-by-user();
+    }
+    spacing: 6px;
+    opacity: off ? 0.45 : 1;
+    HorizontalLayout {
+        Text { text: root.label; font-size: Theme.fs; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; }
+        Rectangle {
+            width: badge.preferred-width + 2 * Theme.space-2 + 2px;
+            height: badge.preferred-height + 6px;
+            border-radius: self.height / 2;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            background: Theme.bg-dialog;
+            badge := Text { text: root.range ? root.low + " – " + root.value : root.value; font-family: Theme.font-mono; font-size: Theme.fs-sm; color: Theme.text-main; }
+        }
+    }
+    area := Rectangle {
+        height: 28px;
+        property <length> travel: self.width - 16px;
+        Rectangle { height: 5px; border-radius: 2.5px; background: Theme.border-subtle; }
+        Rectangle {
+            x: root.range ? 8px + area.travel * root.ratio(root.low) : 0px;
+            width: 8px + area.travel * root.ratio(root.value) - self.x;
+            height: 5px; border-radius: 2.5px; background: Theme.accent;
+        }
+        touch := TouchArea {
+            property <bool> second;
+            enabled: !root.off;
+            mouse-cursor: pointer;
+            function at() -> float { return root.minimum + clamp((self.mouse-x - 8px) / area.travel, 0, 1) * (root.maximum - root.minimum); }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    self.second = root.range && abs(self.at() - root.low) < abs(self.at() - root.value);
+                    root.put(self.second, self.at());
+                }
+            }
+            moved => { root.put(self.second, self.at()); }
+        }
+        fs := FocusScope {
+            x: 0; width: 0;
+            enabled: !root.off && !Ui.modal;
+            focus-on-click: false;
+            key-pressed(e) => {
+                if (e.text != Key.LeftArrow && e.text != Key.RightArrow) { return reject; }
+                root.put(e.modifiers.shift && root.range, (e.modifiers.shift && root.range ? root.low : root.value) + (e.text == Key.RightArrow ? root.step : -root.step));
+                return accept;
+            }
+        }
+        for thumb in root.range ? 2 : 1: Rectangle {
+            x: area.travel * root.ratio(thumb == 1 ? root.low : root.value);
+            width: 16px; height: 16px; border-radius: 8px;
+            background: Theme.accent;
+            border-width: 2px;
+            border-color: fs.has-focus && Ui.keyboard ? Theme.accent-border : Theme.bg-dialog;
+        }
+    }
+}
+
+// Поле назначения клавиши; захват клавиш делает программа.
+export component Keybind inherits Press {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> capturing;
+    height: Theme.ctrl-h;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    background: capturing ? Theme.accent-soft : Theme.bg-elevated;
+    border-color: capturing || (root.has-hover && !root.disabled) ? Theme.accent-border : Theme.border-strong;
+    opacity: root.disabled ? 0.45 : 1;
+    HorizontalLayout {
+        padding-left: Theme.space-3; padding-right: Theme.space-3;
+        spacing: Theme.space-2;
+        Text { text: root.label; font-size: Theme.fs; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Text { text: root.value; font-family: Theme.font-mono; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; vertical-alignment: center; }
+    }
+}
+
+// Кнопка выпадающего списка; сам список — Popup с MenuItem.
+export component Dropdown inherits Press {
+    in property <string> text;
+    in property <string> size; // sm, "", lg
+    in property <bool> open;
+    height: size == "sm" ? Theme.ctrl-h-sm : size == "lg" ? Theme.ctrl-h-lg : Theme.ctrl-h;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: open || (root.has-hover && !root.disabled) ? Theme.accent-border : Theme.border-strong;
+    background: Theme.bg-input;
+    opacity: root.disabled ? 0.45 : 1;
+    accessible-role: combobox;
+    accessible-value: root.text;
+    HorizontalLayout {
+        padding-left: root.size == "sm" ? 10px : root.size == "lg" ? 13px : 12px;
+        padding-right: self.padding-left;
+        spacing: Theme.space-2;
+        Text { text: root.text; font-size: root.size == "sm" ? Theme.fs-sm : root.size == "lg" ? Theme.fs-md : Theme.fs; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        VerticalLayout { alignment: center; Icon { name: "chevron-down"; } }
+    }
+}

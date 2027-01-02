@@ -1,0 +1,56 @@
+import { Theme, Button, Collapse, Divider, NumberedStep } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+
+export component LoginModule inherits VerticalLayout {
+    in property <bool> tiny;
+    padding-top: 20px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: Tr.t("login.title"); font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; }
+        if AppData.login.show-launch: Button {
+            label: Tr.t("login.launch"); icon: "play";
+            variant: AppData.login.launch-primary ? "primary" : "";
+            off: AppData.login.launch-off; tip: self.off ? AppData.login.launch-reason : "";
+            clicked => { Act.run("launch", ""); }
+        }
+        if AppData.login.launching: Button {
+            label: Tr.t("dlg.cancel"); focus-key: "login-cancel";
+            clicked => { Act.run("login-cancel", ""); }
+        }
+    }
+    if AppData.login.launching: Text { text: AppData.login.stage; font-size: Theme.fs-sm; color: Theme.accent-text; wrap: word-wrap; }
+    Rectangle { height: 12px; }
+    NumberedStep { number: 1; tiny: root.tiny; title: Tr.t("login.step1"); done: AppData.login.done1; detail: AppData.login.text1; }
+    Rectangle { height: 12px; }
+    NumberedStep {
+        number: 2; tiny: root.tiny; title: Tr.t("login.step2"); done: AppData.login.done2; detail: AppData.login.text2;
+        has-action: true; key: "profile"; action-label: AppData.login.profile-label;
+        action-off: AppData.login.profile-off; action-reason: AppData.login.profile-reason;
+        action => { Act.run("profile", ""); }
+    }
+    Collapse {
+        open: AppData.login.why != "";
+        still: AppData.card.still;
+        VerticalLayout {
+            padding-top: 12px;
+            Text { text: AppData.login.why; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+    Collapse {
+        open: AppData.login.foot;
+        still: AppData.card.still;
+        HorizontalLayout {
+            padding-top: 12px;
+            spacing: 8px;
+            alignment: end;
+            Button {
+                label: Tr.t("login.forget"); icon: "lock"; variant: "danger"; size: "sm"; focus-key: "forget";
+                off: AppData.login.forget-off; tip: self.off ? AppData.login.forget-reason : "";
+                clicked => { Act.run("confirm", "delete-profile"); }
+            }
+        }
+    }
+    Rectangle { height: 20px; }
+    Divider { }
+}

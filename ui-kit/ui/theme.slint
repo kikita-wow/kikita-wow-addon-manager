@@ -1,0 +1,88 @@
+// Создаёт tools/sync-ui-kit.mjs из reference/tokens.css. Руками не править.
+// Имена те же, что в эталоне. Кривые: ease-out = cubic-bezier(0.2, 0.8, 0.2, 1), ease-in-out = cubic-bezier(0.4, 0, 0.2, 1).
+export global Theme {
+    in-out property <bool> light;
+    in-out property <bool> motion: true;
+    // доля светлой темы; окно плавно меняет её (в global анимации запрещены)
+    in-out property <float> t;
+    pure function c(dark: color, lite: color) -> color { return lite.mix(dark, root.t); }
+    // filter: brightness() эталона
+    public pure function brightness(base: color, k: float) -> color { return k >= 1 ? base.brighter(k - 1) : base.darker(1 / k - 1); }
+
+    out property <color> bg-page: c(#111318, #f3f4f6);
+    out property <color> bg-panel: c(#181b22, #ffffff);
+    out property <color> bg-dialog: c(#1d2028, #ffffff);
+    out property <color> bg-elevated: c(#252934, #f1f3f7);
+    out property <color> bg-input: c(#151820, #f8f9fc);
+    out property <color> border-strong: c(#43495a, #9ca3af);
+    out property <color> border-subtle: c(#2c313f, #e2e5ec);
+    out property <color> text-main: c(#eef1f7, #111827);
+    out property <color> logo: c(#ffffff, #000000);
+    out property <color> text-muted: c(#9aa3b5, #5f6675);
+    out property <color> accent: c(#3b82f6, #2563eb);
+    out property <color> accent-soft: c(rgba(59, 130, 246, 0.16), rgba(37, 99, 235, 0.12));
+    out property <color> accent-border: c(#60a5fa, #3b82f6);
+    out property <color> ok: c(#22c55e, #15803d);
+    out property <color> ok-soft: c(rgba(34, 197, 94, 0.15), rgba(21, 128, 61, 0.11));
+    out property <color> warn: c(#f59e0b, #b45309);
+    out property <color> warn-soft: c(rgba(245, 158, 11, 0.16), rgba(180, 83, 9, 0.11));
+    out property <color> danger: c(#ef4444, #b91c1c);
+    out property <color> danger-soft: c(rgba(239, 68, 68, 0.16), rgba(185, 28, 28, 0.10));
+    out property <color> gold: c(#f0c05a, #9a6700);
+    out property <color> accent-fill: #2563eb;
+    out property <color> accent-text: c(#60a5fa, #1d4ed8);
+    out property <color> on-accent: #ffffff;
+    out property <color> danger-text: c(#ff8a8a, #a51717);
+    out property <color> gold-text: c(#f0c05a, #7c5300);
+    out property <color> danger-fill: c(#c92a2a, #b91c1c);
+    out property <color> on-danger: #ffffff;
+    out property <color> on-ok: c(#07130b, #ffffff);
+    out property <color> on-warn: c(#111111, #ffffff);
+    out property <color> backdrop: c(rgba(6, 8, 12, 0.66), rgba(17, 24, 39, 0.38));
+    out property <length> shadow-window-y: 24px;
+    out property <length> shadow-window-blur: root.light ? 56px : 64px;
+    out property <color> shadow-window-color: c(rgba(0, 0, 0, 0.5), rgba(17, 24, 39, 0.18));
+    out property <length> shadow-popover-y: root.light ? 12px : 16px;
+    out property <length> shadow-popover-blur: root.light ? 28px : 36px;
+    out property <color> shadow-popover-color: c(rgba(0, 0, 0, 0.42), rgba(17, 24, 39, 0.16));
+    out property <length> shadow-dialog-y: 18px;
+    out property <length> shadow-dialog-blur: 40px;
+    out property <color> shadow-dialog-color: c(rgba(0, 0, 0, 0.28), rgba(17, 24, 39, 0.18));
+    out property <color> scroll-thumb: c(#3a4050, #c5cad4);
+    out property <color> scroll-thumb-hover: c(#586075, #8d95a5);
+    out property <color> site-bg: c(#0a0b0e, #e4e7ec);
+    out property <color> site-bar: c(#101217, #eceef2);
+    out property <length> radius-lg: 14px;
+    out property <length> radius-md: 10px;
+    out property <length> radius-sm: 7px;
+    out property <length> radius-xs: 4px;
+    out property <length> ctrl-h-sm: 28px;
+    out property <length> ctrl-h: 34px;
+    out property <length> ctrl-h-lg: 40px;
+    out property <length> ctrl-pad-x-sm: 10px;
+    out property <length> ctrl-pad-x: 12px;
+    out property <length> ctrl-pad-x-lg: 16px;
+    out property <length> ctrl-gap: 8px;
+    out property <string> font-sans: "Segoe UI";
+    out property <string> font-mono: "Consolas";
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 20px;
+    out property <length> space-6: 24px;
+    out property <length> space-8: 32px;
+    out property <length> fs-sm: 12px;
+    out property <length> fs: 13px;
+    out property <length> fs-md: 14px;
+    out property <length> fs-lg: 16px;
+    out property <length> fs-xl: 22px;
+    out property <length> fs-xl-narrow: 19px;
+    out property <length> titlebar-h: 36px;
+    out property <int> z-dialog: 100;
+    out property <int> z-popover: 200;
+    out property <int> z-toast: 300;
+    out property <duration> dur-fast: root.motion ? 120ms : 0ms;
+    out property <duration> dur: root.motion ? 200ms : 0ms;
+    out property <duration> dur-slow: root.motion ? 280ms : 0ms;
+}

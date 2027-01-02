@@ -1,0 +1,64 @@
+// Создаёт tools/sync-ui-kit.mjs из reference/icons.json. Руками не править.
+export global Icons {
+    out property <[string]> names: ["folder", "folder-open", "refresh", "download", "upload", "edit", "update", "arrow-up", "arrow-down", "arrow-left", "arrow-right", "check", "check-circle", "alert", "x", "x-circle", "minus", "plus", "square", "sun", "moon", "monitor", "mic", "key", "lock", "search-users", "search", "bag", "grid", "hub", "palette", "play", "stop", "trash", "journal", "list", "chevron-down", "chevron-up", "chevron-left", "chevron-right", "more", "more-vertical", "external", "shield", "restore", "wifi", "wifi-off", "clock", "info", "gamepad", "gear", "copy", "camera", "crop", "user", "server", "globe"];
+    public pure function path(n: string) -> string {
+        if (n == "folder") { return "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"; }
+        if (n == "folder-open") { return "M3 17V7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1M3 17l2.5-6a2 2 0 0 1 1.8-1.2H21l-2.6 7.8A2 2 0 0 1 16.5 19H5a2 2 0 0 1-2-2z"; }
+        if (n == "refresh") { return "M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5L20 15.5M20 20v-4.5h-4.5"; }
+        if (n == "download") { return "M12 4v11M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15"; }
+        if (n == "upload") { return "M12 15V4M7.5 8.5 12 4l4.5 4.5M4.5 19.5h15"; }
+        if (n == "edit") { return "M4.5 19.5h4L19 9l-4-4L4.5 15.5zM12.5 7.5l4 4"; }
+        if (n == "update") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 16V8M8.5 11.5 12 8l3.5 3.5"; }
+        if (n == "arrow-up") { return "M12 19V5M6 11l6-6 6 6"; }
+        if (n == "arrow-down") { return "M12 5v14M6 13l6 6 6-6"; }
+        if (n == "arrow-left") { return "M19 12H5M11 6l-6 6 6 6"; }
+        if (n == "arrow-right") { return "M5 12h14M13 6l6 6-6 6"; }
+        if (n == "check") { return "M5 12.5l4.5 4.5L19 7"; }
+        if (n == "check-circle") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12.5l2.8 2.8L16 9.5"; }
+        if (n == "alert") { return "M10.3 4.3 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0zM12 9.5v4M12 17v0.05"; }
+        if (n == "x") { return "M6 6l12 12M18 6 6 18"; }
+        if (n == "x-circle") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6"; }
+        if (n == "minus") { return "M5 12h14"; }
+        if (n == "plus") { return "M12 5v14M5 12h14"; }
+        if (n == "square") { return "M6.5 5h11a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5v-11a1.5 1.5 0 0 1 1.5 -1.5z"; }
+        if (n == "sun") { return "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"; }
+        if (n == "moon") { return "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"; }
+        if (n == "monitor") { return "M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM8 20h8M12 16v4"; }
+        if (n == "mic") { return "M12 3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3v-5a3 3 0 0 1 3 -3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"; }
+        if (n == "key") { return "M3.5 15a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M11.2 11.8l8.3-8.3M16 7l3 3M13.5 9.5l2 2"; }
+        if (n == "lock") { return "M7 11h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-5.5a2 2 0 0 1 2 -2zM8 11V8a4 4 0 0 1 8 0v3"; }
+        if (n == "search-users") { return "M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M3 19.5a6 6 0 0 1 9-5.2M14 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M19.2 18.2l2.3 2.3"; }
+        if (n == "search") { return "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0M16 16l4.5 4.5"; }
+        if (n == "bag") { return "M5 8h14l-1 12a1.5 1.5 0 0 1-1.5 1.4h-9A1.5 1.5 0 0 1 6 20zM9 8V6.5a3 3 0 0 1 6 0V8"; }
+        if (n == "grid") { return "M5.2 4h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1 -1.2 1.2h-4.1a1.2 1.2 0 0 1 -1.2 -1.2v-4.1a1.2 1.2 0 0 1 1.2 -1.2zM14.7 4h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1 -1.2 1.2h-4.1a1.2 1.2 0 0 1 -1.2 -1.2v-4.1a1.2 1.2 0 0 1 1.2 -1.2zM5.2 13.5h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1 -1.2 1.2h-4.1a1.2 1.2 0 0 1 -1.2 -1.2v-4.1a1.2 1.2 0 0 1 1.2 -1.2zM14.7 13.5h4.1a1.2 1.2 0 0 1 1.2 1.2v4.1a1.2 1.2 0 0 1 -1.2 1.2h-4.1a1.2 1.2 0 0 1 -1.2 -1.2v-4.1a1.2 1.2 0 0 1 1.2 -1.2z"; }
+        if (n == "hub") { return "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6.5 6.5l3.3 3.3M17.5 6.5l-3.3 3.3M6.5 17.5l3.3-3.3M17.5 17.5l-3.3-3.3"; }
+        if (n == "palette") { return "M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1.3-1-1.4-1-2.5 0-.9.8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 11v0.05M10 7v0.05M15 7v0.05"; }
+        if (n == "play") { return "M7 5v14l12-7z"; }
+        if (n == "stop") { return "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z"; }
+        if (n == "trash") { return "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"; }
+        if (n == "journal") { return "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM9 8h6M9 12h6M9 16h4"; }
+        if (n == "list") { return "M8.5 6h11.5M8.5 12h11.5M8.5 18h11.5M4 6v0.05M4 12v0.05M4 18v0.05"; }
+        if (n == "chevron-down") { return "M6 9l6 6 6-6"; }
+        if (n == "chevron-up") { return "M6 15l6-6 6 6"; }
+        if (n == "chevron-left") { return "M15 6l-6 6 6 6"; }
+        if (n == "chevron-right") { return "M9 6l6 6-6 6"; }
+        if (n == "more") { return "M5 12v0.05M12 12v0.05M19 12v0.05"; }
+        if (n == "more-vertical") { return "M12 5v0.05M12 12v0.05M12 19v0.05"; }
+        if (n == "external") { return "M14 4h6v6M20 4l-9 9M11 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"; }
+        if (n == "shield") { return "M12 3 4.5 6v5.5c0 4.5 3 7.8 7.5 9.5 4.5-1.7 7.5-5 7.5-9.5V6z"; }
+        if (n == "restore") { return "M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4l3 2"; }
+        if (n == "wifi") { return "M2.5 9a14 14 0 0 1 19 0M6 13a9 9 0 0 1 12 0M9.5 16.5a4 4 0 0 1 5 0M12 20v0.05"; }
+        if (n == "wifi-off") { return "M3 3l18 18M9.5 16.5a4 4 0 0 1 5 0M6 13a9 9 0 0 1 4-2.3M2.5 9a14 14 0 0 1 4-2.7M10.5 5.1a14 14 0 0 1 11 3.9M15 11.3a9 9 0 0 1 3 1.7M12 20v0.05"; }
+        if (n == "clock") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3.5 2"; }
+        if (n == "info") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v5.5M12 7.5v0.05"; }
+        if (n == "gamepad") { return "M7 7h10a5 5 0 0 1 5 5.5l-.5 4a2.5 2.5 0 0 1-4.3 1.5L15 16H9l-2.2 2a2.5 2.5 0 0 1-4.3-1.5l-.5-4A5 5 0 0 1 7 7zM7.5 10v3M6 11.5h3M15.5 11v0.05M17.5 13v0.05"; }
+        if (n == "gear") { return "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10.3 3h3.4l.5 2.6 2.2 1.3 2.5-.9 1.7 3-2 1.7v2.6l2 1.7-1.7 3-2.5-.9-2.2 1.3-.5 2.6h-3.4l-.5-2.6-2.2-1.3-2.5.9-1.7-3 2-1.7v-2.6l-2-1.7 1.7-3 2.5.9 2.2-1.3z"; }
+        if (n == "copy") { return "M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"; }
+        if (n == "camera") { return "M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"; }
+        if (n == "crop") { return "M7 2v15h15M2 7h15v15"; }
+        if (n == "user") { return "M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4.5 20.5a7.5 7.5 0 0 1 15 0"; }
+        if (n == "server") { return "M5.5 4h13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-13a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5zM5.5 13h13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-13a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5zM8 7.5v0.05M8 16.5v0.05"; }
+        if (n == "globe") { return "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"; }
+        return "";
+    }
+}

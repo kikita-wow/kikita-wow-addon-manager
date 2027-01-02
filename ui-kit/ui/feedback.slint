@@ -1,0 +1,226 @@
+// Сообщения, ход операции, подсказка, уведомление, пустое состояние.
+import { Theme } from "theme.slint";
+import { Ui } from "ui.slint";
+import { Press } from "press.slint";
+import { Icon, Spinner } from "icon.slint";
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> tone: "ok"; // ok, warn, danger, accent, "" — нейтральная
+    property <color> ink: tone == "ok" || tone == "warn" || tone == "danger" || tone == "accent" ? Theme.text-main : Theme.text-muted;
+    height: 24px;
+    min-width: row.preferred-width;
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    border-radius: 12px;
+    border-width: 1px;
+    background: tone == "ok" ? Theme.ok-soft : tone == "warn" ? Theme.warn-soft : tone == "danger" ? Theme.danger-soft : tone == "accent" ? Theme.accent-soft : Theme.bg-elevated;
+    border-color: tone == "ok" ? Theme.ok : tone == "warn" ? Theme.warn : tone == "danger" ? Theme.danger : tone == "accent" ? Theme.accent-border : Theme.border-subtle;
+    row := HorizontalLayout {
+        alignment: center;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: Theme.space-1;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { name: root.icon; size: 12px; color: root.ink; }
+        }
+        Text {
+            text: root.text;
+            font-family: Theme.font-mono;
+            font-size: Theme.fs-sm;
+            color: root.ink;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Сообщение в тексте (рамка) или полосой под шапкой (bar). Действие — дочерним элементом.
+export component Alert inherits Rectangle {
+    in property <string> text;
+    in property <string> title;
+    in property <string> tone: "warn"; // ok, warn, danger, info
+    in property <bool> bar;
+    property <color> main: tone == "danger" ? Theme.danger : tone == "ok" ? Theme.ok : tone == "info" ? Theme.accent-border : Theme.warn;
+    background: tone == "danger" ? Theme.danger-soft : tone == "ok" ? Theme.ok-soft : tone == "info" ? Theme.accent-soft : Theme.warn-soft;
+    border-radius: bar ? 0px : Theme.radius-sm;
+    border-width: bar ? 0px : 1px;
+    border-color: main;
+    HorizontalLayout {
+        padding-top: root.bar ? 8px : 9px;
+        padding-bottom: 9px;
+        padding-left: root.bar ? Theme.space-4 : 11px;
+        padding-right: root.bar ? Theme.space-4 : 11px;
+        spacing: Theme.space-2;
+        VerticalLayout {
+            alignment: root.bar ? center : start;
+            padding-top: root.bar ? 0px : 1px;
+            Icon { name: root.tone == "danger" ? "x-circle" : root.tone == "ok" ? "check-circle" : root.tone == "info" ? "info" : "alert"; color: root.tone == "info" ? Theme.accent-text : root.main; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            if root.title != "": Text { text: root.title; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+            Text {
+                text: root.text;
+                font-size: Theme.fs-sm;
+                color: Theme.text-main;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+        }
+        @children
+    }
+    if root.bar: Rectangle { y: parent.height - 1px; height: 1px; background: root.main; }
+}
+
+export component Progress inherits Rectangle {
+    in property <int> value;
+    in property <string> tone; // "", ok, danger
+    in property <bool> still;
+    in property <bool> indeterminate;
+    height: 6px;
+    border-radius: self.height / 2;
+    background: Theme.border-subtle;
+    clip: true;
+    if !root.indeterminate: Rectangle {
+        x: 0;
+        width: parent.width * root.value / 100;
+        height: 100%;
+        border-radius: root.border-radius;
+        background: root.tone == "ok" ? Theme.ok : root.tone == "danger" ? Theme.danger : Theme.accent;
+        animate width { duration: root.still ? 0ms : Theme.dur-fast; }
+    }
+    if root.indeterminate: Rectangle {
+        property <float> p: Theme.motion ? mod(animation-tick(), 1200ms) / 1200ms : 0.5;
+        x: parent.width * 0.4 * (-1 + 3.5 * (p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p)));
+        width: parent.width * 0.4;
+        height: 100%;
+        border-radius: root.border-radius;
+        background: Theme.accent;
+    }
+}
+
+// Полоски шагов мастера.
+export component Steps inherits HorizontalLayout {
+    in property <int> total;
+    in property <int> done;
+    height: 4px;
+    spacing: Theme.space-1;
+    for i in root.total: Rectangle {
+        border-radius: 2px;
+        background: i < root.done ? Theme.accent : Theme.border-subtle;
+    }
+}
+
+export component Tooltip inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <length> limit: 260px;
+    width: min(limit, max(heading.preferred-width, body.preferred-width) + 26px);
+    height: column.preferred-height;
+    background: Theme.bg-dialog;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    border-radius: Theme.radius-sm;
+    drop-shadow-blur: Theme.shadow-popover-blur;
+    drop-shadow-offset-y: Theme.shadow-popover-y;
+    drop-shadow-color: Theme.shadow-popover-color;
+    heading := Text { visible: false; x: 0; y: 0; width: 0; height: 0; text: root.title; font-size: Theme.fs; font-weight: 600; }
+    column := VerticalLayout {
+        padding-left: 13px; padding-right: 13px; padding-top: 9px; padding-bottom: 9px;
+        spacing: Theme.space-1;
+        if root.title != "": Text { text: root.title; font-size: Theme.fs; font-weight: 600; color: Theme.gold; wrap: word-wrap; }
+        body := Text { text: root.text; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+    }
+}
+
+// Слой подсказок окна: растянуть на всё окно поверх содержимого.
+export component TooltipLayer {
+    width: 100%;
+    height: 100%;
+    if Ui.tip != "" && Ui.tip-shown: Tooltip {
+        x: clamp(Ui.tip-x, 8px, root.width - self.width - 8px);
+        y: Ui.tip-y + 4px + self.height > root.height - 8px ? Ui.tip-y - self.height - 40px : Ui.tip-y + 4px;
+        limit: min(260px, root.width - 16px);
+        text: Ui.tip;
+    }
+    // одноразовая задержка подсказки; в покое таймер не работает
+    Timer {
+        interval: 300ms;
+        running: Ui.tip != "" && !Ui.tip-shown;
+        triggered => { Ui.tip-shown = true; }
+    }
+}
+
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <string> tone; // info, ok, warn, danger, gone — уходит
+    callback close;
+    property <float> p: 0;
+    property <bool> leaving: tone == "gone";
+    init => { self.p = 1; }
+    changed leaving => { if (self.leaving) { self.p = 0; } }
+    animate p { duration: Theme.dur; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    opacity: p;
+    height: line.preferred-height;
+    background: Theme.bg-dialog;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    border-radius: Theme.radius-sm;
+    drop-shadow-blur: Theme.shadow-popover-blur;
+    drop-shadow-offset-y: Theme.shadow-popover-y;
+    drop-shadow-color: Theme.shadow-popover-color;
+    line := HorizontalLayout {
+        padding-left: 13px; padding-right: 13px; padding-top: 11px; padding-bottom: 11px;
+        spacing: Theme.space-2;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon {
+                name: root.tone == "ok" ? "check-circle" : root.tone == "warn" ? "alert" : root.tone == "danger" ? "x-circle" : "info";
+                color: root.tone == "ok" ? Theme.ok : root.tone == "warn" ? Theme.warn : root.tone == "danger" ? Theme.danger : Theme.accent-text;
+            }
+        }
+        Text { text: root.text; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: start;
+            Press {
+                width: 20px; height: 20px;
+                border-radius: Theme.radius-xs;
+                ring-offset: -2px;
+                in-dialog: true;
+                tabbable: !Ui.modal;
+                clicked => { root.close(); }
+                Icon { name: "x"; color: parent.has-hover ? Theme.text-main : Theme.text-muted; }
+            }
+        }
+    }
+}
+
+// Пустое состояние; кнопки и прочее — дочерними элементами под текстом.
+export component EmptyState inherits VerticalLayout {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> busy;
+    alignment: center;
+    padding-left: Theme.space-4;
+    padding-right: Theme.space-4;
+    padding-top: Theme.space-8;
+    padding-bottom: Theme.space-8;
+    spacing: Theme.space-2;
+    HorizontalLayout {
+        alignment: center;
+        if root.busy: Spinner { size: 40px; color: Theme.accent-text; }
+        if !root.busy && root.icon != "": Icon { name: root.icon; size: 40px; color: Theme.text-muted; }
+    }
+    Text { text: root.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text-main; horizontal-alignment: center; wrap: word-wrap; }
+    if root.text != "": HorizontalLayout {
+        Rectangle { horizontal-stretch: 1; }
+        Text { horizontal-stretch: 1000; max-width: 360px; text: root.text; font-size: Theme.fs; color: Theme.text-muted; horizontal-alignment: center; wrap: word-wrap; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    @children
+}

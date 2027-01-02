@@ -1,0 +1,43 @@
+{
+  "format": 2,
+  "addons": [
+    {
+      "name": "Kikita WoW Voice Input",
+      "repo": "kikita-wow/kikita-wow-voice-input",
+      "folder": "KikitaWoWVoiceInput",
+      "bundled_only": true,
+      "builds": [{ "client": "wotlk-335a", "asset": "kikita-wow-voice-input.zip", "toc": "KikitaWoWVoiceInput.toc" }]
+    },
+    {
+      "name": "Kikita WoW Who Filter",
+      "repo": "kikita-wow/kikita-wow-who-filter",
+      "folder": "KikitaWoWWhoFilter",
+      "builds": [{ "client": "wotlk-335a", "asset": "kikita-wow-who-filter.zip", "toc": "KikitaWoWWhoFilter.toc" }]
+    },
+    {
+      "name": "Kikita WoW Inventory",
+      "repo": "kikita-wow/kikita-wow-inventory",
+      "folder": "KikitaWoWInventory",
+      "builds": [{ "client": "wotlk-335a", "asset": "kikita-wow-inventory.zip", "toc": "KikitaWoWInventory.toc" }]
+    },
+    {
+      "name": "Kikita WoW Addon Center",
+      "repo": "kikita-wow/kikita-wow-addon-center",
+      "folder": "KikitaWoWAddonCenter",
+      "builds": [{ "client": "wotlk-335a", "asset": "kikita-wow-addon-center.zip", "toc": "KikitaWoWAddonCenter.toc" }]
+    },
+    {
+      "name": "Kikita WoW UI",
+      "repo": "kikita-wow/kikita-wow-ui",
+      "folder": "KikitaWoWUI",
+      "builds": [{ "client": "wotlk-335a", "asset": "kikita-wow-ui.zip", "toc": "KikitaWoWUI.toc" }]
+    },
+    {
+      "name": "Kikita WoW Advanced Login",
+      "repo": "kikita-wow/kikita-wow-advanced-login",
+      "folder": "KikitaWoWAdvancedLogin",
+      "bundled_only": true,
+      "builds": [{ "client": "wotlk-335a", "asset": "kikita-wow-advanced-login.zip", "toc": "KikitaWoWAdvancedLogin.toc" }]
+    }
+  ]
+}

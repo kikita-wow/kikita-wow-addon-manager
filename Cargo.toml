@@ -1,37 +1,35 @@
-[package]
-name = "kikita-wow-addon-manager"
-version = "0.4.2"
-edition = "2024"
-license = "GPL-3.0-or-later"
-description = "Portable installer and updater for Kikita WoW addons"
+[workspace]
+resolver = "3"
+members = ["app", "crates/game", "crates/login", "crates/net", "crates/voice", "ui-kit/gallery"]
+# Копия исходников Voice: собирается как зависимость, формат и lint ей не меняем.
+exclude = ["vendor/voice"]
 
-[[bin]]
-name = "KikitaWoWAddonManager"
-path = "src/main.rs"
-
-[dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.10"
-ureq = { version = "3", default-features = false, features = ["native-tls"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
-
-[target.'cfg(windows)'.dependencies.windows]
-version = "0.62"
-features = ["Foundation", "Graphics_Capture", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dwm", "Win32_Security", "Win32_Security_Credentials", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]
-
-[target.'cfg(windows)'.dependencies.kikita-wow-voice-input]
-path = "vendor/voice"
-
-[target.'cfg(windows)'.build-dependencies]
-winresource = "0.1"
-
-[build-dependencies]
-serde_json = "1"
-sha2 = "0.10"
-
+# Профили действуют только в корне workspace.
 [profile.release]
-opt-level = "s"
-lto = "thin"
+opt-level = "z"
+lto = true
 codegen-units = 1
 strip = true
+
+# Отрисовка идёт на процессоре: ей скорость важнее размера.
+[profile.release.package.i-slint-renderer-software]
+opt-level = "s"
+
+[profile.release.package.i-slint-core]
+opt-level = "s"
+
+[profile.release.package.tiny-skia]
+opt-level = "s"
+
+[profile.release.package.zeno]
+opt-level = "s"
+
+[profile.release.package.swash]
+opt-level = "s"
+
+# Распознавание речи идёт на процессоре: без этого оно слишком медленное.
+[profile.release.package.tinyasr]
+opt-level = 3
+
+[profile.dev.package.tinyasr]
+opt-level = 3

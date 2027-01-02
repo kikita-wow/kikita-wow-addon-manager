@@ -1,0 +1,79 @@
+import { Theme, Logo, WinButton } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData } from "../data.slint";
+
+export component TitleBar inherits Rectangle {
+    in property <bool> maximized;
+    in property <bool> dark;
+    in property <bool> system-theme;
+    callback minimize;
+    callback toggle-maximize;
+    callback close;
+    callback toggle-theme;
+    callback lang-menu;
+    property <length> button: root.width <= 480px ? 32px : 40px;
+    height: Theme.titlebar-h;
+    background: Theme.bg-panel;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-subtle; }
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        padding-bottom: 1px;
+        WindowMoveArea {
+            horizontal-stretch: 1;
+            TouchArea { double-clicked => { root.toggle-maximize(); } }
+            HorizontalLayout {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                padding-left: 12px;
+                spacing: root.width <= 480px ? 4px : 8px;
+                VerticalLayout { alignment: center; Logo { } }
+                Text {
+                    text: "Kikita WoW Addon Manager";
+                    font-size: Theme.fs-sm;
+                    font-weight: 600;
+                    color: Theme.text-main;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                }
+                if root.width > 560px: Text {
+                    text: AppData.simulated ? Tr.t("title.trial") : "";
+                    font-size: Theme.fs-sm;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        Rectangle { width: 8px; }
+        WinButton {
+            width: root.button;
+            icon: "globe";
+            focus-key: "lang-menu";
+            tip: Tr.t("title.language");
+            accessible-role: AccessibleRole.button; accessible-label: Tr.t("title.language");
+            clicked => { root.lang-menu(); }
+        }
+        WinButton {
+            width: root.button;
+            icon: root.dark ? "sun" : "moon";
+            tip: root.dark ? (root.system-theme ? Tr.t("title.to-light-system") : Tr.t("title.to-light"))
+                : (root.system-theme ? Tr.t("title.to-dark-system") : Tr.t("title.to-dark"));
+            clicked => { root.toggle-theme(); }
+        }
+        VerticalLayout {
+            alignment: center;
+            padding-left: 4px;
+            padding-right: 4px;
+            Rectangle { width: 1px; height: 16px; background: Theme.border-subtle; }
+        }
+        WinButton { width: root.button; icon: "minus"; tip: Tr.t("win.minimize"); accessible-role: AccessibleRole.button; accessible-label: Tr.t("win.minimize"); clicked => { root.minimize(); } }
+        WinButton { width: root.button; icon: root.maximized ? "window-restore" : "square"; tip: root.maximized ? Tr.t("win.restore") : Tr.t("win.maximize"); accessible-role: AccessibleRole.button; accessible-label: root.maximized ? Tr.t("win.restore") : Tr.t("win.maximize"); clicked => { root.toggle-maximize(); } }
+        WinButton { width: root.button; icon: "x"; tip: Tr.t("win.close"); accessible-role: AccessibleRole.button; accessible-label: Tr.t("win.close"); danger: true; clicked => { root.close(); } }
+    }
+}

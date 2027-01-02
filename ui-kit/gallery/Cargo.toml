@@ -1,0 +1,18 @@
+# Галерея UI-кита: отдельный пример, в EXE программы не входит.
+[package]
+name = "kikita-ui-gallery"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+slint = { version = "~1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+] }
+
+[build-dependencies]
+slint-build = "~1.19"

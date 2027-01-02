@@ -1,0 +1,8 @@
+{
+  "catalog": ["https://github.com/kikita-wow/kikita-wow-addon-manager/releases/latest/download/versions.json"],
+  "keys": ["bd72d5f3e406d508a1dead7cd3bdb64eb7af3545227ef57583c9401695ad41a8"],
+  "min_serial": 0,
+  "api_fallback": true,
+  "repository": "https://github.com/kikita-wow/kikita-wow-addon-manager",
+  "contact": "wow@kikita-labs.com"
+}

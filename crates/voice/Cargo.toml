@@ -1,0 +1,15 @@
+[package]
+name = "kikita-voice"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Граница Voice для общей программы Kikita WoW"
+publish = false
+
+[dependencies]
+kikita-game = { path = "../game" }
+kikita-net = { path = "../net" }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+kikita-wow-voice-input = { path = "../../vendor/voice" }

@@ -7,15 +7,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked --lib
+      - run: cargo test --locked -p kikita-game
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/sync-voice.mjs --check
+      - run: node tools/sync-bundled.mjs --check
+      - run: node tools/sync-ui-kit.mjs --check
       - run: cargo fmt --check
-      - run: cargo test --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
       - run: cargo build --release --locked
+      - run: python tools/collect-licenses.py
       - uses: actions/upload-artifact@v4
         with:
-          name: KikitaWoWAddonManager-development
-          path: target/release/KikitaWoWAddonManager.exe
+          name: KikitaWoWAddonManager
+          path: |
+            target/release/KikitaWoWAddonManager.exe
+            target/THIRD-PARTY-LICENSES.txt

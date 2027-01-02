@@ -1,0 +1,135 @@
+import { Theme, Button, Alert, Scroll, Backdrop, DialogPanel, DialogHeader, Input, PathButton, FactBox } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+import { PathRow } from "../types.slint";
+import { WipeActions, WipeBody } from "wipe.slint";
+
+component FolderBody inherits VerticalLayout {
+    spacing: 12px;
+    VerticalLayout {
+        spacing: 4px;
+        for item in AppData.paths: PathButton {
+            path: item.path;
+            note: item.note;
+            valid: item.valid;
+            current: item.current;
+            autofocus: item.current;
+            clicked => { Act.run("set-path", item.path); }
+        }
+    }
+    if AppData.simulated: Text { text: Tr.t("dlg.folder-trial"); font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+}
+
+component ProfileBody inherits VerticalLayout {
+    in property <bool> open;
+    spacing: 12px;
+    property <string> password;
+    property <string> field: AppData.dialog.error-field;
+    // пароль очищается при любом закрытии
+    changed open => { if (!self.open) { self.password = ""; } }
+    public function submit() {
+        if (AppData.dialog.busy) { return; }
+        Act.save-profile(folder.value, server.value, account.value, self.password);
+        self.password = "";
+    }
+    folder := Input {
+        label: Tr.t("dlg.f-folder");
+        value: AppData.dialog.folder;
+        error: root.field == "folder" ? AppData.dialog.error : "";
+        accepted => { root.submit(); }
+        init => { self.grab(); }
+    }
+    server := Input { label: Tr.t("dlg.f-server"); value: AppData.dialog.server; error: root.field == "server" ? AppData.dialog.error : ""; accepted => { root.submit(); } }
+    account := Input { label: Tr.t("dlg.f-account"); value: AppData.dialog.account; error: root.field == "account" ? AppData.dialog.error : ""; accepted => { root.submit(); } }
+    Input {
+        label: Tr.t("dlg.f-password");
+        password: true;
+        value <=> root.password;
+        hint: AppData.dialog.password-hint;
+        error: root.field == "password" ? AppData.dialog.error : "";
+        accepted => { root.submit(); }
+    }
+    if root.field == "" && AppData.dialog.error != "": Alert { tone: "danger"; text: AppData.dialog.error; }
+}
+
+component ReportBody inherits VerticalLayout {
+    spacing: 12px;
+    FactBox {
+        VerticalLayout {
+            padding: 10px;
+            Text { text: AppData.dialog.text; font-family: Theme.font-mono; font-size: Theme.fs-sm; color: Theme.text-main; wrap: word-wrap; }
+        }
+    }
+    if AppData.dialog.note != "": Text { text: AppData.dialog.note; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+}
+
+export component DialogLayer inherits Rectangle {
+    property <bool> open: AppData.dialog.open;
+    property <string> kind: AppData.dialog.kind;
+    property <float> p: open ? 1 : 0;
+    animate p { duration: Theme.dur; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    visible: p > 0.001;
+    // Содержимое живёт, пока идёт уход; каждое открытие создаёт его заново.
+    if root.open || root.p > 0.001: Rectangle {
+        opacity: root.p;
+        Backdrop { }
+        panel := DialogPanel {
+            width: min(AppData.dialog.width, root.width - 32px);
+            height: min(header.preferred-height + body.preferred-height + actions.preferred-height, root.height - 32px);
+            y: (root.height - self.height) / 2 + 6px * (1 - root.p);
+            header := DialogHeader {
+                y: 0;
+                height: self.preferred-height;
+                title: AppData.dialog.title;
+                close-tip: Tr.t("win.close");
+                subtitle: AppData.dialog.subtitle;
+                closable: root.kind != "wipe" || AppData.wipe.phase != "running";
+                close-focus: root.kind != "confirm" && root.kind != "folder" && root.kind != "profile";
+                close => { Act.run("close-dialog", ""); }
+            }
+            scroll := Scroll {
+                y: header.height;
+                height: parent.height - header.height - actions.height;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    x: 0; y: 0;
+                    width: scroll.width;
+                    height: self.preferred-height;
+                    padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px;
+                    if root.kind == "folder": FolderBody { }
+                    if root.kind == "confirm": Text { text: AppData.dialog.text; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; }
+                    if root.kind == "profile": ProfileBody {
+                        open: root.open;
+                        property <int> submit-request: root.submit-seq;
+                        changed submit-request => { self.submit(); }
+                    }
+                    if root.kind == "wipe": WipeBody { }
+                    if root.kind == "report": ReportBody { }
+                }
+            }
+            actions := HorizontalLayout {
+                y: parent.height - self.height;
+                height: self.preferred-height;
+                padding-left: 16px; padding-right: 16px; padding-bottom: 16px; padding-top: 0px;
+                spacing: 8px;
+                if root.kind == "folder" || root.kind == "confirm" || root.kind == "profile": HorizontalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 8px;
+                    alignment: end;
+                    Button { in-dialog: true; label: Tr.t("dlg.cancel"); autofocus: root.kind == "confirm"; clicked => { Act.run("close-dialog", ""); } }
+                    if root.kind == "confirm": Button { in-dialog: true; label: AppData.dialog.confirm-label; variant: "danger"; clicked => { Act.run("do-confirm", ""); } }
+                    if root.kind == "profile": Button { in-dialog: true; label: Tr.t("dlg.save"); variant: "primary"; off: AppData.dialog.busy; clicked => { root.submit-seq += 1; } }
+                }
+                if root.kind == "wipe": WipeActions { horizontal-stretch: 1; }
+                if root.kind == "report": HorizontalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 8px;
+                    alignment: end;
+                    Button { in-dialog: true; label: Tr.t("report.copy"); icon: "copy"; clicked => { Act.run("report-copy", ""); } }
+                    if AppData.dialog.link: Button { in-dialog: true; label: Tr.t("report.github"); icon: "external"; variant: "primary"; clicked => { Act.run("report-github", ""); } }
+                }
+            }
+        }
+    }
+    property <int> submit-seq;
+}

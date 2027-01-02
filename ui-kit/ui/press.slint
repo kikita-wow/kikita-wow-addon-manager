@@ -1,0 +1,101 @@
+import { Theme } from "theme.slint";
+import { Ui } from "ui.slint";
+
+// Область с подсказкой для значков без подписи; сама ничего не делает.
+export component TipArea inherits TouchArea {
+    in property <string> tip;
+    // подсказка по фокусу клавиатуры
+    in property <bool> focused;
+    property <bool> shown: (self.has-hover || self.focused) && self.tip != "";
+    property <string> last;
+    changed shown => { self.update(); }
+    changed tip => { self.update(); }
+    function update() {
+        if (self.last != "" && Ui.tip == self.last) { Ui.tip = ""; }
+        self.last = "";
+        if (self.shown) {
+            Ui.tip-x = self.absolute-position.x;
+            Ui.tip-y = self.absolute-position.y + self.height;
+            Ui.tip-shown = false;
+            Ui.tip = self.tip;
+            self.last = self.tip;
+        }
+    }
+}
+
+// Основа всех нажимаемых элементов: мышь, Tab/Enter/пробел, видимый фокус, подсказка.
+export component Press inherits Rectangle {
+    in property <bool> disabled;
+    in property <bool> in-dialog;
+    in property <bool> tabbable: true;
+    in property <bool> autofocus;
+    in property <string> tip;
+    in property <string> focus-key;
+    in property <length> ring-offset: 2px;
+    // элемент сам рисует фокус (по эталону он меньше строки)
+    in property <bool> no-ring;
+    out property <bool> has-hover: touch.has-hover;
+    out property <bool> pressed: touch.pressed;
+    out property <bool> has-focus: fs.has-focus;
+    callback clicked;
+
+    function activate() {
+        Ui.tip = "";
+        if (!root.disabled) {
+            if (root.focus-key != "") { Ui.opener = root.focus-key; }
+            root.clicked();
+        }
+    }
+    out property <bool> show-focus: fs.has-focus && Ui.keyboard;
+    public function grab() { fs.focus(); }
+
+    property <int> restore: Ui.restore-seq;
+    changed restore => {
+        if (root.focus-key != "" && Ui.opener == root.focus-key) { fs.focus(); }
+    }
+
+    changed show-focus => {
+        if (self.show-focus && root.tip != "") {
+            Ui.tip-x = root.absolute-position.x;
+            Ui.tip-y = root.absolute-position.y + root.height;
+            Ui.tip-shown = false;
+            Ui.tip = root.tip;
+        } else if (Ui.tip == root.tip) {
+            Ui.tip = "";
+        }
+    }
+
+    fs := FocusScope {
+        enabled: root.visible && root.tabbable && (root.in-dialog || !Ui.modal);
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.activate(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.disabled ? MouseCursor.not-allowed : MouseCursor.pointer;
+        clicked => { Ui.keyboard = false; root.activate(); }
+        changed has-hover => {
+            if (self.has-hover && root.tip != "") {
+                Ui.tip-x = self.absolute-position.x;
+                Ui.tip-y = self.absolute-position.y + self.height;
+                Ui.tip-shown = false;
+                Ui.tip = root.tip;
+            } else if (Ui.tip == root.tip) {
+                Ui.tip = "";
+            }
+        }
+    }
+    init => { if (root.autofocus) { fs.focus(); } }
+    @children
+    if fs.has-focus && Ui.keyboard && !root.no-ring: Rectangle {
+        x: -root.ring-offset - 2px;
+        y: -root.ring-offset - 2px;
+        width: root.width + 2 * (root.ring-offset + 2px);
+        height: root.height + 2 * (root.ring-offset + 2px);
+        border-width: 2px;
+        border-color: Theme.accent-border;
+        border-radius: root.border-radius + root.ring-offset + 2px;
+    }
+}

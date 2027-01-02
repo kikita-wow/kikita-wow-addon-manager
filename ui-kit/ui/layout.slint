@@ -1,0 +1,99 @@
+// Раскрытие, прокрутка, разделитель, диалог.
+import { Theme } from "theme.slint";
+import { Button } from "button.slint";
+
+// Раскрытие блока: высота и прозрачность, закрытый не занимает места и не берёт фокус.
+export component Collapse inherits Rectangle {
+    in property <bool> open;
+    in property <bool> still;
+    height: open ? inner.preferred-height : 0px;
+    opacity: open ? 1 : 0;
+    visible: self.height > 0.5px;
+    clip: true;
+    animate height, opacity { duration: root.still ? 0ms : Theme.dur; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+    inner := VerticalLayout {
+        y: 0;
+        height: self.preferred-height;
+        @children
+    }
+}
+
+// Прокрутка: колесо сглаживает Flickable, полоса тонкая в цветах темы.
+export component Scroll inherits Rectangle {
+    in property <length> content-height;
+    in-out property <length> offset <=> view.content-y;
+    out property <length> view-width: self.width;
+    view := Flickable {
+        width: 100%;
+        height: 100%;
+        content-width: self.width;
+        content-height: max(root.content-height, self.height);
+        mouse-drag-pan-enabled: false;
+        @children
+    }
+    if root.content-height > root.height + 1px: Rectangle {
+        property <length> travel: root.height - self.height;
+        property <length> range: root.content-height - root.height;
+        property <length> start;
+        x: root.width - 8px;
+        width: 8px;
+        height: max(24px, root.height * (root.height / root.content-height));
+        y: self.travel * clamp(-view.content-y / self.range, 0, 1);
+        border-radius: 4px;
+        background: drag.has-hover || drag.pressed ? Theme.scroll-thumb-hover : Theme.scroll-thumb;
+        drag := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { parent.start = -view.content-y; }
+            }
+            moved => {
+                view.content-y = -clamp(parent.start + (self.mouse-y - self.pressed-y) * (parent.range / max(1px, parent.travel)) / 1px * 1px, 0px, parent.range);
+            }
+        }
+    }
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border-subtle;
+}
+
+// Затемнение под диалогом.
+export component Backdrop inherits Rectangle {
+    background: Theme.backdrop;
+    TouchArea { }
+}
+
+// Панель диалога: шапка, тело и кнопки кладутся дочерними элементами.
+export component DialogPanel inherits Rectangle {
+    background: Theme.bg-dialog;
+    border-width: 1.5px;
+    border-color: Theme.border-strong;
+    border-radius: Theme.radius-md;
+    drop-shadow-blur: Theme.shadow-dialog-blur;
+    drop-shadow-offset-y: Theme.shadow-dialog-y;
+    drop-shadow-color: Theme.shadow-dialog-color;
+}
+
+export component DialogHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> closable: true;
+    in property <bool> close-focus;
+    in property <string> close-tip;
+    callback close;
+    HorizontalLayout {
+        padding-left: Theme.space-4; padding-right: Theme.space-4; padding-top: Theme.space-4; padding-bottom: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.gold; wrap: word-wrap; }
+            if root.subtitle != "": Text { text: root.subtitle; font-family: Theme.font-mono; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: start;
+            if root.closable: Button { in-dialog: true; icon: "x"; icon-only: true; size: "sm"; variant: "ghost"; autofocus: root.close-focus; tip: root.close-tip; accessible-role: AccessibleRole.button; accessible-label: root.close-tip; clicked => { root.close(); } }
+        }
+    }
+    Divider { }
+}

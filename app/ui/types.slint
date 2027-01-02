@@ -1,0 +1,71 @@
+export struct Row {
+    id: string, name: string, sub: string, icon: string,
+    mark-icon: string, mark-tone: string,
+    checkable: bool, checked: bool,
+    shown: bool, pos: int, slide: bool,
+}
+export struct TopData {
+    path: string, short: string, name: string, state: string, tone: string,
+    show-play: bool, play-off: bool, play-reason: string,
+    check-time: string, check-off: bool, check-loading: bool, check-reason: string,
+    show-all: bool, all-label: string, all-icon: string, all-off: bool, all-loading: bool, all-reason: string,
+    block: string, block-action: string,
+}
+export struct SideData {
+    selecting: bool, show-selbar: bool, sel-label: string, sel-off: bool, sel-reason: string, clear-off: bool,
+    filter: int, cursor: int, cursor-still: bool, empty-text: string, count: int,
+}
+export struct Step { label: string, state: string }
+export struct CardData {
+    valid: bool, still: bool, seq: int,
+    icon: string, title: string, desc: string,
+    show-button: bool, button-label: string, button-icon: string, button-off: bool, button-loading: bool, button-reason: string,
+    show-pill: bool, pill-text: string, pill-tone: string, pill-icon: string,
+    main-reason: string,
+    job: bool, job-still: bool, job-title: string, job-line: string, job-line-short: string, job-bar: bool, progress: int, progress-tone: string,
+    error: string, retry-off: bool,
+    installed: string, available: string, source: string, command: string, folder: string,
+    note: string, notes-title: string,
+    module: bool, login: bool, trial: bool,
+    removable: bool, remove-off: bool, remove-reason: string,
+    empty-title: string, empty-text: string, find-run: bool, searching: bool, several: bool, error-detail: string,
+    warn: string,
+    app: bool, app-status: string, app-error: string, app-cancel: bool,
+}
+export struct BatchData { shown: bool, title: string, line: string, bar: bool, percent: int, cancel-off: bool }
+export struct UiLang { code: string, name: string }
+export struct ModuleData {
+    title: string, status: string, meta: string, tone: string, hint: string, with-app: bool, busy: bool,
+    show-start: bool, show-stop: bool,
+    start-off: bool, start-reason: string,
+    stop-off: bool, stop-reason: string,
+    why: string, installed: bool,
+    speech-name: string, speech-off: bool, speech-reason: string,
+    dl: bool, dl-text: string, dl-stats: string, dl-percent: int,
+    update: string, update-button: bool, update-off: bool, update-reason: string,
+}
+export struct StartupData { shown: bool, on: bool, minimized: bool }
+export struct PackRow { id: string, text: string, off: bool, reason: string }
+export struct LangRow { code: string, name: string, note: string, active: bool }
+export struct LoginData {
+    done1: bool, done2: bool, text1: string, text2: string,
+    profile-label: string, profile-off: bool, profile-reason: string,
+    show-launch: bool, launch-off: bool, launch-reason: string, launch-primary: bool,
+    why: string, launching: bool, stage: string,
+    foot: bool, forget-off: bool, forget-reason: string,
+}
+export struct EventData { shown: bool, text: string, full: string, icon: string, tone: string }
+export struct JournalRow { time: string, level: string, text: string }
+export struct ToastRow { id: int, text: string, tone: string }
+export struct PathRow { path: string, note: string, valid: bool, current: bool }
+export struct WipeData { phase: string, text: string, note: string, check: bool, checked: bool, quit: bool }
+export struct WipeRow { title: string, detail: string, state: string }
+export struct GameRow { path: string, short: string, name: string, current: bool, updates: string }
+export struct VersionRow { name: string, version: string }
+export struct DialogData {
+    open: bool, kind: string, title: string, subtitle: string, width: length,
+    text: string, confirm-label: string,
+    folder: string, server: string, account: string, password-hint: string,
+    error-field: string, error: string, busy: bool,
+    note: string, link: bool,
+}

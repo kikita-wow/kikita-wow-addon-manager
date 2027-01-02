@@ -1,0 +1,39 @@
+import { MenuItem, MenuSeparator, Popup } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+import { GameRow } from "../types.slint";
+
+export component LangMenu inherits Rectangle {
+    menu := Popup {
+        dismiss => { Act.run("escape", ""); }
+        menu-width: 210px;
+        px: root.width - self.menu-width - (root.width <= 480px ? 100px : 124px);
+        py: 36px;
+        count: 1 + AppData.ui-langs.length;
+        at: AppData.lang-mode;
+        MenuItem { idx: 0; focus-request: menu.request; focused(i) => { menu.at = i; } label: Tr.t("menu.system-lang"); checked: AppData.lang-mode == 0; autofocus: self.checked; clicked => { Act.run("language", "system"); } }
+        for item[i] in AppData.ui-langs: MenuItem {
+            idx: 1 + i; focus-request: menu.request; focused(n) => { menu.at = n; }
+            label: item.name; checked: AppData.lang-mode == i + 1; autofocus: self.checked;
+            clicked => { Act.run("language", item.code); }
+        }
+    }
+}
+
+export component GameMenu inherits Rectangle {
+    menu := Popup {
+        dismiss => { Act.run("escape", ""); }
+        menu-width: min(340px, root.width - 16px);
+        px: 12px;
+        py: 36px + 56px;
+        count: AppData.games.length + 1;
+        for game[i] in AppData.games: MenuItem {
+            idx: i; focus-request: menu.request; focused(n) => { menu.at = n; }
+            label: game.name; sub: game.short; sub-full: game.path; hint: game.updates; checked: game.current; autofocus: game.current;
+            tip: game.path;
+            clicked => { Act.run("pick-game", game.path); }
+        }
+        MenuSeparator { }
+        MenuItem { idx: AppData.games.length; focus-request: menu.request; focused(n) => { menu.at = n; } icon: "folder-open"; label: Tr.t("game.add"); clicked => { Act.run("add-folder", ""); } }
+    }
+}

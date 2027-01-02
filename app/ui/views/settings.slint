@@ -1,0 +1,199 @@
+import { Theme, Icon, Logo, Button, Pill, Scroll, Divider, InlineEdit, SwitchRow, Choice } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+import { GameRow } from "../types.slint";
+
+component Heading inherits Text {
+    font-size: Theme.fs-md;
+    font-weight: 600;
+    color: Theme.text-main;
+}
+
+component Muted inherits Text {
+    font-size: Theme.fs-sm;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component GameLine inherits HorizontalLayout {
+    in property <GameRow> game;
+    in property <bool> narrow;
+    property <bool> many: AppData.games.length > 1;
+    property <bool> editing;
+    spacing: 8px;
+    function finish(save: bool) {
+        if (!self.editing) { return; }
+        self.editing = false;
+        if (save) { Act.rename(self.game.path, self.draft); }
+    }
+    property <string> draft;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        if !root.editing: Text { text: root.game.name; font-size: Theme.fs; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+        if root.editing: InlineEdit {
+            text: root.game.name;
+            label: Tr.t("set.name");
+            edited(value) => { root.draft = value; }
+            finish(save) => { root.finish(save); }
+        }
+        Muted { text: root.game.path; }
+    }
+    if root.many && root.game.current: VerticalLayout { alignment: center; Pill { text: Tr.t("set.selected"); } }
+    if !root.game.current: VerticalLayout {
+        alignment: center;
+        Button {
+            label: Tr.t("set.select"); size: "sm";
+            off: AppData.switch-off; tip: AppData.switch-off ? AppData.switch-reason : "";
+            clicked => { Act.run("pick-game", root.game.path); }
+        }
+    }
+    if !root.many: VerticalLayout {
+        alignment: center;
+        Button {
+            label: Tr.t("set.change"); icon: "folder-open"; size: "sm";
+            off: AppData.switch-off; tip: AppData.switch-off ? AppData.switch-reason : "";
+            clicked => { Act.run("add-folder", ""); }
+        }
+    }
+    if root.many: VerticalLayout {
+        alignment: center;
+        Button {
+            icon: "edit"; icon-only: true; size: "sm"; variant: "ghost"; tip: Tr.t("set.rename");
+            accessible-role: AccessibleRole.button; accessible-label: Tr.t("set.rename");
+            clicked => { root.editing = true; }
+        }
+    }
+    if root.many: VerticalLayout {
+        alignment: center;
+        Button {
+            icon: "x"; icon-only: true; size: "sm"; variant: "ghost";
+            off: AppData.switch-off; tip: AppData.switch-off ? AppData.switch-reason : Tr.t("set.remove");
+            accessible-role: AccessibleRole.button; accessible-label: Tr.t("set.remove");
+            clicked => { Act.run("remove-game", root.game.path); }
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <bool> narrow;
+    property <length> pad: narrow ? 16px : 24px;
+    property <float> p: 0;
+    init => { self.p = 1; }
+    animate p { duration: Theme.dur; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    background: Theme.bg-dialog;
+    TouchArea { }
+    scroll := Scroll {
+        width: 100%;
+        height: 100%;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            x: 0;
+            y: scroll.offset * 0 + (-6px) * (1 - root.p);
+            width: scroll.width;
+            height: self.preferred-height;
+            opacity: root.p;
+            padding-left: root.pad;
+            padding-right: root.pad;
+            padding-top: 16px;
+            padding-bottom: 24px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        label: Tr.t("card.back"); icon: "arrow-left"; variant: "ghost"; size: "sm";
+                        init => { self.grab(); }
+                        clicked => { Act.run("close-settings", ""); }
+                    }
+                }
+                Text { text: Tr.t("set.title"); font-size: Theme.fs-xl; font-weight: 600; color: Theme.text-main; }
+            }
+            Heading { text: Tr.t("set.game"); }
+            for game in AppData.games: GameLine { game: game; narrow: root.narrow; }
+            if !AppData.card.valid: Muted { text: Tr.t("set.no-game"); }
+            if AppData.games.length != 1 || !AppData.card.valid: HorizontalLayout {
+                alignment: start;
+                Button {
+                    label: AppData.games.length > 1 ? Tr.t("set.add") : Tr.t("card.pick"); icon: "folder-open";
+                    off: AppData.switch-off; tip: AppData.switch-off ? AppData.switch-reason : "";
+                    clicked => { Act.run("add-folder", ""); }
+                }
+            }
+            if AppData.startup.shown: VerticalLayout { padding-top: 8px; padding-bottom: 8px; Divider { } }
+            if AppData.startup.shown: Heading { text: Tr.t("set.startup"); }
+            if AppData.startup.shown: SwitchRow {
+                label: Tr.t("set.autostart");
+                checked: AppData.startup.on;
+                clicked => { Act.run("autostart", ""); }
+            }
+            if AppData.startup.shown && AppData.startup.on: SwitchRow {
+                label: Tr.t("set.minimized");
+                checked: AppData.startup.minimized;
+                clicked => { Act.run("minimized", ""); }
+            }
+            VerticalLayout { padding-top: 8px; padding-bottom: 8px; Divider { } }
+            Heading { text: Tr.t("set.appearance"); }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                VerticalLayout { alignment: center; Icon { name: "globe"; } }
+                Text { text: Tr.t("set.language"); font-size: Theme.fs; color: Theme.text-main; }
+            }
+            Choice {
+                labels: AppData.lang-labels;
+                current: AppData.lang-mode;
+                chosen(i) => { Act.run("language", i == 0 ? "system" : AppData.ui-langs[i - 1].code); }
+            }
+            Text { text: Tr.t("set.theme"); font-size: Theme.fs; color: Theme.text-main; }
+            Choice {
+                labels: [Tr.t("menu.system"), Tr.t("menu.light"), Tr.t("menu.dark")];
+                current: AppData.theme-mode;
+                chosen(i) => { Act.run("theme", i == 1 ? "light" : i == 2 ? "dark" : "system"); }
+            }
+            VerticalLayout { padding-top: 8px; padding-bottom: 8px; Divider { } }
+            Heading { text: Tr.t("set.about"); }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Logo { size: 48px; }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: "Kikita WoW Addon Manager"; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; }
+                    Text { text: Tr.t("dlg.version") + " " + AppData.app-version + " · " + AppData.client-names; font-size: Theme.fs-sm; color: Theme.text-muted; }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button {
+                    label: Tr.t("top.check"); icon: "refresh";
+                    off: AppData.top.check-off; loading: AppData.top.check-loading;
+                    tip: AppData.top.check-off ? AppData.top.check-reason : "";
+                    clicked => { Act.run("check", ""); }
+                }
+                Button { label: Tr.t("report.button"); icon: "alert"; focus-key: "report"; clicked => { Act.run("report", ""); } }
+            }
+            Muted { text: AppData.top.check-time; }
+            VerticalLayout {
+                spacing: 6px;
+                for v in AppData.versions: HorizontalLayout {
+                    Text { text: v.name; font-size: Theme.fs; color: Theme.text-main; horizontal-stretch: 1; }
+                    Text { text: v.version; font-size: Theme.fs-sm; color: Theme.text-muted; }
+                }
+            }
+            Muted { text: Tr.t(AppData.simulated ? "dlg.about-text" : "dlg.about-real"); }
+            VerticalLayout { padding-top: 8px; padding-bottom: 8px; Divider { } }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    label: Tr.t("set.wipe"); icon: "trash"; variant: "danger"; focus-key: "wipe";
+                    clicked => { Act.run("wipe", ""); }
+                }
+            }
+        }
+    }
+}

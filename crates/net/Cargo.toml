@@ -1,0 +1,23 @@
+[package]
+name = "kikita-net"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Сетевая часть программ Kikita WoW: загрузка, обновления, каталоги"
+publish = false
+
+[dependencies]
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
+flate2 = { version = "1", default-features = false, features = ["miniz_oxide"] }
+getrandom = "0.3"
+kikita-game = { path = "../game" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "3", default-features = false, features = ["native-tls", "win-system-proxy"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Сам себе тестовая программа: проверяет настоящий перезапуск.
+[[test]]
+name = "selfupdate"
+harness = false

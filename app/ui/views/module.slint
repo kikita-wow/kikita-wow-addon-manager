@@ -1,0 +1,66 @@
+import { Theme, Button, Alert, Collapse, Divider, SwitchRow, IconTile } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+import { SpeechSection } from "speech.slint";
+
+component StatusRow inherits VerticalLayout {
+    in property <bool> tiny;
+    property <string> tone: AppData.module.tone;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            IconTile { round: true; icon: "mic"; icon-size: 18px; tone: root.tone; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: AppData.module.status; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+            Text { text: AppData.module.meta; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+        if !root.tiny && AppData.module.show-start: VerticalLayout {
+            alignment: center;
+            Button { label: Tr.t("module.start"); icon: "play"; off: AppData.module.start-off; tip: self.off ? AppData.module.start-reason : ""; clicked => { Act.run("module-start", ""); } }
+        }
+        if !root.tiny && AppData.module.show-stop: VerticalLayout {
+            alignment: center;
+            Button { label: Tr.t("module.stop"); icon: "stop"; off: AppData.module.stop-off; loading: AppData.module.busy; tip: self.off ? AppData.module.stop-reason : ""; clicked => { Act.run("module-stop", ""); } }
+        }
+    }
+    if root.tiny && AppData.module.show-start: Button { label: Tr.t("module.start"); icon: "play"; off: AppData.module.start-off; clicked => { Act.run("module-start", ""); } }
+    if root.tiny && AppData.module.show-stop: Button { label: Tr.t("module.stop"); icon: "stop"; off: AppData.module.stop-off; loading: AppData.module.busy; clicked => { Act.run("module-stop", ""); } }
+}
+
+// Карточка фонового модуля: состояние, помехи, язык речи и включение вместе с программой.
+export component ModuleSection inherits VerticalLayout {
+    in property <bool> tiny;
+    padding-top: 20px;
+    Text { text: AppData.module.title; font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; }
+    Rectangle { height: 12px; }
+    StatusRow { tiny: root.tiny; }
+    for problem in AppData.problems: VerticalLayout {
+        padding-top: 8px;
+        Alert { tone: "warn"; text: problem; }
+    }
+    Collapse {
+        open: AppData.module.why != "";
+        still: AppData.card.still;
+        VerticalLayout {
+            padding-top: 12px;
+            Text { text: AppData.module.why; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+    SpeechSection { tiny: root.tiny; }
+    Rectangle { height: 8px; }
+    SwitchRow {
+        label: Tr.t("module.with-app");
+        note: Tr.t("module.with-app-note");
+        checked: AppData.module.with-app;
+        clicked => { Act.run("with-app", ""); }
+    }
+    Rectangle { height: 12px; }
+    Text { text: AppData.module.hint; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+    Rectangle { height: 20px; }
+    Divider { }
+}

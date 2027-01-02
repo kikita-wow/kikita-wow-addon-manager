@@ -1,0 +1,72 @@
+# Выпуск: отправить метку vX.Y.Z, равную версии в app/Cargo.toml.
+# Ключ подписи лежит в секрете RELEASE_KEY среды release, доступной только меткам v*.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency: release
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/sync-voice.mjs --check
+      - run: node tools/sync-bundled.mjs --check
+      - run: node tools/sync-ui-kit.mjs --check
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked
+      - run: cargo fetch --locked
+      - run: python tools/package-source.py
+      - run: python tools/stage-release.py
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: python tools/make-catalog.py $env:TAG target/release/KikitaWoWAddonManager.exe target/catalog
+      - run: cargo build --locked -p kikita-net --example owner
+      - run: cp target/debug/examples/owner.exe target/catalog/
+      - shell: bash
+        run: mkdir -p target/out/assets && cp target/release-staging-*/manager/* target/out/assets/ && cp -r target/catalog crates/net/data/sources.json target/out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: target/out
+          if-no-files-found: error
+  # Отдельное задание: скрипты сборки и зависимостей выполняются без доступа к ключу.
+  publish:
+    needs: build
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Sign
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: |
+          test -n "$RELEASE_KEY" || { echo "::error::Нет секрета RELEASE_KEY"; exit 1; }
+          key="$RUNNER_TEMP/release.key"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$RELEASE_KEY" | tr -d '[:space:]' > "$key"
+          ./catalog/owner.exe build catalog versions.json "$key"
+      - name: Check the signature with the key inside the program
+        run: ./catalog/owner.exe check versions.json $(jq -r '.keys[]' sources.json | tr -d '\r')
+      # Черновик виден только владельцу; наружу выпуск выходит сразу со всеми файлами.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes=assets/release-notes.md
+          files=$(ls assets/* | grep -v release-notes.md)
+          gh release create "$TAG" --draft --verify-tag --title "Kikita WoW ${TAG#v}" --notes-file "$notes" $files versions.json
+          gh release edit "$TAG" --draft=false --latest

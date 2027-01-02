@@ -1,0 +1,299 @@
+import { Theme, Icon, Button, Pill, Alert, Progress, EmptyState, Collapse, Scroll, IconTile, Fact, FactBox, StepperItem, Disclosure } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+import { Step } from "../types.slint";
+import { ModuleSection } from "module.slint";
+import { LoginModule } from "login.slint";
+
+component HeroAction inherits Rectangle {
+    in property <bool> stretch;
+    property <bool> still: AppData.card.still;
+    height: Theme.ctrl-h-lg;
+    min-width: AppData.card.show-button ? button.min-width : AppData.card.show-pill ? pill.min-width : 0px;
+    preferred-width: self.min-width;
+    horizontal-stretch: stretch ? 1 : 0;
+    button := Button {
+        x: parent.width - self.width;
+        width: root.stretch ? parent.width : self.min-width;
+        size: "lg"; focus-key: "main";
+        variant: "primary";
+        visible: AppData.card.show-button;
+        opacity: !AppData.card.show-button ? 0 : AppData.card.button-loading ? 0.8 : AppData.card.button-off ? 0.45 : 1;
+        animate opacity { duration: root.still || !AppData.card.show-button ? 0ms : Theme.dur; }
+        label: AppData.card.button-label; icon: AppData.card.button-icon;
+        off: AppData.card.button-off; loading: AppData.card.button-loading;
+        tip: AppData.card.button-off ? AppData.card.button-reason : "";
+        clicked => { Act.run("install", ""); }
+    }
+    pill := Pill {
+        x: root.stretch ? 0px : parent.width - self.width;
+        y: (parent.height - self.height) / 2;
+        width: root.stretch ? parent.width : self.min-width;
+        visible: AppData.card.show-pill;
+        opacity: AppData.card.show-pill ? 1 : 0;
+        animate opacity { duration: root.still || !AppData.card.show-pill ? 0ms : Theme.dur; }
+        text: AppData.card.pill-text; tone: AppData.card.pill-tone; icon: AppData.card.pill-icon;
+    }
+}
+
+component HeroHead inherits HorizontalLayout {
+    in property <bool> tiny;
+    spacing: 16px;
+    VerticalLayout {
+        alignment: center;
+        IconTile {
+            size: 56px; icon-size: 28px; tone: "accent";
+            icon: AppData.card.app ? "logo" : AppData.card.icon;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 4px;
+        Text { text: AppData.card.title; font-size: root.tiny ? Theme.fs-lg : Theme.fs-xl; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+        if AppData.card.trial: Text { text: Tr.t("card.trial"); font-size: Theme.fs-sm; font-weight: 600; color: Theme.gold; wrap: word-wrap; }
+        Text { text: AppData.card.desc; font-size: Theme.fs; color: Theme.text-muted; wrap: word-wrap; }
+    }
+}
+
+component JobSection inherits VerticalLayout {
+    in property <bool> tiny;
+    property <bool> still: AppData.card.job-still;
+    padding-top: 20px;
+    Text { text: AppData.card.job-title; font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+    Rectangle { height: 12px; }
+    HorizontalLayout {
+        for step[i] in AppData.steps: StepperItem { label: step.label; state: step.state; first: i == 0; tiny: root.tiny; still: AppData.card.job-still; }
+    }
+    Collapse {
+        open: AppData.card.error == "";
+        still: root.still;
+        VerticalLayout {
+            padding-top: 12px;
+            spacing: 6px;
+            // место занято всегда: этапы без загрузки не сдвигают карточку
+            Progress { value: AppData.card.progress; tone: AppData.card.progress-tone; still: root.still; opacity: AppData.card.job-bar ? 1 : 0; }
+            Text {
+                height: 16px;
+                text: root.tiny ? AppData.card.job-line-short : AppData.card.job-line;
+                font-family: Theme.font-mono; font-size: Theme.fs-sm; color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+    }
+    Collapse {
+        open: AppData.card.error != "";
+        still: root.still;
+        VerticalLayout {
+            padding-top: 12px;
+            Alert { tone: "danger"; text: AppData.card.error; }
+            Rectangle { height: 12px; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button { label: Tr.t("card.retry"); icon: "refresh"; variant: "primary"; off: AppData.card.retry-off; clicked => { Act.run("retry", ""); } }
+                Button { label: Tr.t("card.hide"); variant: "ghost"; clicked => { Act.run("dismiss", ""); } }
+            }
+            HorizontalLayout {
+                padding-top: 8px;
+                alignment: start;
+                Button { label: Tr.t("report.button"); icon: "alert"; variant: "ghost"; size: "sm"; clicked => { Act.run("report", ""); } }
+            }
+        }
+    }
+}
+
+// Ход обновления самой программы.
+component AppSection inherits VerticalLayout {
+    spacing: 12px;
+    padding-top: 16px;
+    if AppData.card.app-status != "": Text { text: AppData.card.app-status; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; }
+    if AppData.card.job-bar: Progress { value: AppData.card.progress; tone: ""; still: AppData.card.still; }
+    if AppData.card.app-error != "": Alert { tone: "danger"; text: AppData.card.app-error; }
+    if AppData.card.app-cancel: HorizontalLayout {
+        alignment: start;
+        Button { label: Tr.t("dlg.cancel"); clicked => { Act.run("cancel-program", ""); } }
+    }
+}
+
+component Facts inherits FactBox {
+    in property <bool> tiny;
+    VerticalLayout {
+        padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 16px;
+            Fact { label: Tr.t("card.installed"); value: AppData.card.installed; }
+            Fact { label: Tr.t("card.available"); value: AppData.card.available; }
+            if !root.tiny: Fact { label: Tr.t("card.command"); value: AppData.card.command; mono: true; copy: true; copy-tip: Tr.t("card.copy-tip"); copied => { Act.run("copy", ""); } }
+        }
+        if root.tiny: Fact { label: Tr.t("card.command"); value: AppData.card.command; mono: true; copy: true; copy-tip: Tr.t("card.copy-tip"); copied => { Act.run("copy", ""); } }
+    }
+}
+
+// «Подробности» и удаление аддона в одной строке под «Что нового».
+component More inherits VerticalLayout {
+    in property <bool> tiny;
+    property <int> seq: AppData.card.seq;
+    changed seq => { AppData.details = false; }
+    padding-top: 20px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Disclosure {
+                label: Tr.t("card.details");
+                open: AppData.details;
+                clicked => { AppData.details = !AppData.details; }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; height: Theme.ctrl-h-sm; }
+        if AppData.card.removable: Button {
+            label: Tr.t("card.remove"); icon: "trash"; size: "sm"; variant: "danger"; focus-key: "remove-addon";
+            off: AppData.card.remove-off; tip: AppData.card.remove-off ? AppData.card.remove-reason : "";
+            clicked => { Act.run("remove-addon", ""); }
+        }
+    }
+    if AppData.details: VerticalLayout {
+        padding-top: 8px;
+        FactBox {
+            VerticalLayout {
+                padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px;
+                spacing: 12px;
+                if !root.tiny: HorizontalLayout {
+                    spacing: 16px;
+                    Fact { label: Tr.t("card.source"); value: AppData.card.source; }
+                    Fact { label: Tr.t("card.folder"); value: AppData.card.folder; horizontal-stretch: 2; preferred-width: 216px; }
+                }
+                if root.tiny: Fact { label: Tr.t("card.source"); value: AppData.card.source; }
+                if root.tiny: Fact { label: Tr.t("card.folder"); value: AppData.card.folder; }
+                if AppData.card.error-detail != "": Text { text: AppData.card.error-detail; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+export component CardPane inherits Rectangle {
+    in property <bool> narrow;
+    in property <bool> tiny;
+    background: Theme.bg-dialog;
+    property <length> pad: narrow ? 16px : 24px;
+    public function focus-back() { if (back.visible) { back.grab(); } }
+    // Карточка другого аддона мягко проявляется; обновления хода установки её не переигрывают.
+    property <float> p: 1;
+    property <bool> anim;
+    property <int> seq: AppData.card.seq;
+    changed seq => {
+        self.anim = false;
+        self.p = 0;
+        self.anim = true;
+        self.p = 1;
+        scroll.offset = 0px;
+    }
+    animate p { duration: root.anim ? Theme.dur : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    back := Button {
+        x: 8px; y: 8px;
+        width: self.min-width;
+        label: Tr.t("card.back"); icon: "arrow-left"; variant: "ghost"; size: "sm";
+        visible: root.narrow && AppData.card.valid;
+        clicked => { Act.run("back", ""); }
+    }
+    if !AppData.card.valid: Rectangle {
+        EmptyState {
+            busy: AppData.card.searching;
+            icon: "folder-open";
+            title: AppData.card.empty-title;
+            text: AppData.card.empty-text;
+            if AppData.card.several: VerticalLayout {
+                padding-top: 8px;
+                spacing: 8px;
+                for item in AppData.found: HorizontalLayout {
+                    alignment: center;
+                    Button { label: item.path; icon: "folder"; size: "lg"; clicked => { Act.run("set-path", item.path); } }
+                }
+            }
+            HorizontalLayout {
+                padding-top: 8px;
+                alignment: center;
+                Button {
+                    accessible-role: AccessibleRole.button;
+                    label: AppData.card.several ? Tr.t("card.other") : Tr.t("card.pick"); icon: "folder-open";
+                    variant: AppData.card.several ? "ghost" : "primary"; size: "lg"; focus-key: "pick";
+                    clicked => { Act.run("add-folder", ""); }
+                }
+            }
+            if AppData.card.find-run: Text { text: Tr.t("card.find-run"); font-size: Theme.fs-sm; color: Theme.text-muted; horizontal-alignment: center; wrap: word-wrap; }
+        }
+    }
+    scroll := Scroll {
+        property <length> top: root.narrow ? 36px : 0px;
+        x: 0;
+        y: self.top;
+        height: root.height - self.top;
+        visible: AppData.card.valid;
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            x: 0;
+            y: scroll.offset * 0 + (-6px) * (1 - root.p);
+            width: scroll.width;
+            height: self.preferred-height;
+            opacity: 0.3 + 0.7 * root.p;
+            padding-left: root.pad;
+            padding-right: root.pad;
+            padding-top: root.narrow ? 12px : root.pad;
+            padding-bottom: root.pad;
+            HorizontalLayout {
+                spacing: 16px;
+                HeroHead { tiny: root.tiny; horizontal-stretch: 1; }
+                if !root.tiny: VerticalLayout { alignment: center; HeroAction { } }
+            }
+            if root.tiny: VerticalLayout { padding-top: 16px; HeroAction { stretch: true; } }
+            Collapse {
+                open: AppData.card.main-reason != "";
+                still: AppData.card.still;
+                VerticalLayout {
+                    padding-top: 8px;
+                    Text { text: AppData.card.main-reason; font-size: Theme.fs-sm; color: Theme.text-muted; horizontal-alignment: root.tiny ? left : right; wrap: word-wrap; }
+                }
+            }
+            if AppData.card.warn != "": VerticalLayout {
+                padding-top: 12px;
+                Alert { tone: "warn"; text: AppData.card.warn; }
+            }
+            if AppData.card.app: AppSection { }
+            Collapse {
+                open: AppData.card.job;
+                still: AppData.card.still;
+                JobSection { tiny: root.tiny; }
+            }
+            if AppData.card.module: ModuleSection { tiny: root.tiny; }
+            if AppData.card.login: LoginModule { tiny: root.tiny; }
+            if !AppData.card.app: Rectangle { height: 20px; }
+            if !AppData.card.app: Facts { tiny: root.tiny; }
+            if AppData.card.note != "": HorizontalLayout {
+                padding-top: 8px;
+                spacing: 8px;
+                VerticalLayout { alignment: center; Icon { name: "info"; color: Theme.text-muted; } }
+                Text { text: AppData.card.note; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+            }
+            if AppData.card.notes-title != "": VerticalLayout {
+                padding-top: 20px;
+                padding-bottom: 8px;
+                Text { text: AppData.card.notes-title; font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; }
+            }
+            if AppData.card.notes-title != "": VerticalLayout {
+                spacing: 4px;
+                for note in AppData.notes: HorizontalLayout {
+                    spacing: 11px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding-top: 7px;
+                        Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: Theme.text-muted; }
+                    }
+                    Text { text: note; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; }
+                }
+            }
+            if !AppData.card.app: More { tiny: root.tiny; }
+        }
+    }
+}

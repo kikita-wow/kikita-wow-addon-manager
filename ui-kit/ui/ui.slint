@@ -1,0 +1,14 @@
+// Общее состояние ввода: клавиатура, модальный слой, подсказка, возврат фокуса.
+export global Ui {
+    in-out property <length> anchor-x;
+    in-out property <length> anchor-y;
+    in-out property <length> anchor-width;
+    in-out property <bool> keyboard;
+    in-out property <bool> modal;
+    in-out property <string> opener;
+    in-out property <int> restore-seq;
+    in-out property <string> tip;
+    in-out property <length> tip-x;
+    in-out property <length> tip-y;
+    in-out property <bool> tip-shown;
+}

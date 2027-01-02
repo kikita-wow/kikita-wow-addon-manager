@@ -1,2 +1,3 @@
-# Хеши vendor/voice считаются по исходным байтам.
+# Хеши vendor/voice и bundled считаются по исходным байтам.
 vendor/voice/** -text
+bundled/** -text

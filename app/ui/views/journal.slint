@@ -1,0 +1,56 @@
+import { Theme, Button, Scroll, JournalLine } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+
+// Выезжает снизу; закрытая панель невидима и не берёт фокус.
+export component JournalDrawer inherits Rectangle {
+    property <float> p: AppData.journal-open ? 1 : 0;
+    animate p { duration: Theme.dur-slow; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    property <length> h: min(300px, self.height);
+    if root.p > 0.001: Rectangle {
+        y: root.height - root.h * root.p;
+        height: root.h;
+        background: Theme.bg-panel;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: -6px;
+        drop-shadow-color: Theme.shadow-popover-color;
+        TouchArea { }
+        Rectangle { y: 0; height: 1px; background: Theme.border-strong; }
+        VerticalLayout {
+            padding-left: 16px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px;
+            spacing: 4px;
+            HorizontalLayout {
+                Text { text: Tr.t("journal.title"); font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    Button { label: Tr.t("report.button"); icon: "alert"; size: "sm"; variant: "ghost"; clicked => { Act.run("report", ""); } }
+                }
+                Button {
+                    icon: "chevron-down"; icon-only: true; size: "sm"; variant: "ghost"; tip: Tr.t("journal.close");
+                    accessible-role: AccessibleRole.button; accessible-label: Tr.t("journal.close");
+                    init => { if (AppData.journal-open) { self.grab(); } }
+                    clicked => { Act.run("journal", ""); }
+                }
+            }
+            scroll := Scroll {
+                vertical-stretch: 1;
+                content-height: rows.preferred-height;
+                function to-end() { self.offset = min(0px, self.height - rows.preferred-height); }
+                property <length> total: rows.preferred-height;
+                property <length> shown: self.height;
+                changed total => { self.to-end(); }
+                changed shown => { self.to-end(); }
+                init => { self.to-end(); }
+                rows := VerticalLayout {
+                    x: 0; y: 0;
+                    width: scroll.width;
+                    height: self.preferred-height;
+                    for row in AppData.journal: JournalLine {
+                        time: row.time; level: row.level; text: row.text;
+                        level-tip: Tr.t(row.level == "ok" ? "level.ok" : row.level == "warn" ? "level.warn" : row.level == "error" ? "level.error" : "level.info");
+                    }
+                }
+            }
+        }
+    }
+}

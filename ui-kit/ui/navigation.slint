@@ -1,0 +1,156 @@
+// Сегменты (вкладки), выбор из вариантов, пункт навигации.
+import { Theme } from "theme.slint";
+import { Ui } from "ui.slint";
+import { Press } from "press.slint";
+import { Icon } from "icon.slint";
+import { Badge } from "button.slint";
+
+// count показывается, если не задано no-count.
+export struct SegmentOption { label: string, count: int, no-count: bool }
+
+component SegmentButton inherits Rectangle {
+    in property <SegmentOption> option;
+    in property <bool> active;
+    in property <length> pad;
+    out property <length> natural: content.preferred-width + 2 * pad + 2px;
+    callback clicked;
+    border-radius: Theme.radius-xs;
+    background: ta.has-hover && !active ? Theme.bg-elevated : Theme.bg-elevated.with-alpha(0);
+    animate background { duration: Theme.dur-fast; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { Ui.keyboard = false; root.clicked(); } }
+    content := HorizontalLayout {
+        x: (parent.width - self.preferred-width) / 2;
+        width: self.preferred-width;
+        spacing: Theme.space-1;
+        Text {
+            text: root.option.label;
+            font-size: Theme.fs-sm;
+            font-weight: 600;
+            color: root.active || ta.has-hover ? Theme.text-main : Theme.text-muted;
+            vertical-alignment: center;
+        }
+        if !root.option.no-count: Text { text: root.option.count; font-size: Theme.fs-sm; font-weight: 600; color: Theme.text-muted; vertical-alignment: center; }
+    }
+}
+
+// Переезжающая плашка; ширины по содержимому. До восьми вариантов.
+export component Segmented inherits Rectangle {
+    in property <[SegmentOption]> options;
+    in property <int> current;
+    in property <bool> still;
+    in property <string> size: "sm"; // sm, md, lg
+    callback chosen(int);
+    property <int> n: clamp(options.length, 1, 8);
+    property <length> inset: size == "sm" ? 3px : 4px;
+    property <length> gap: 3px;
+    property <length> pad: size == "sm" ? Theme.space-1 : Theme.space-2;
+    property <length> total: (n > 0 ? b0.natural : 0px) + (n > 1 ? b1.natural : 0px) + (n > 2 ? b2.natural : 0px) + (n > 3 ? b3.natural : 0px)
+        + (n > 4 ? b4.natural : 0px) + (n > 5 ? b5.natural : 0px) + (n > 6 ? b6.natural : 0px) + (n > 7 ? b7.natural : 0px);
+    property <length> extra: (self.width - 2 * inset - gap * (n - 1) - total) / n;
+    property <length> x0: inset;
+    property <length> x1: x0 + b0.width + gap;
+    property <length> x2: x1 + b1.width + gap;
+    property <length> x3: x2 + b2.width + gap;
+    property <length> x4: x3 + b3.width + gap;
+    property <length> x5: x4 + b4.width + gap;
+    property <length> x6: x5 + b5.width + gap;
+    property <length> x7: x6 + b6.width + gap;
+    height: size == "sm" ? Theme.ctrl-h-sm : size == "lg" ? Theme.ctrl-h-lg : Theme.ctrl-h;
+    min-width: total + 2 * inset + gap * (n - 1);
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.bg-input;
+    thumb := Rectangle {
+        x: root.current == 0 ? root.x0 : root.current == 1 ? root.x1 : root.current == 2 ? root.x2 : root.current == 3 ? root.x3
+            : root.current == 4 ? root.x4 : root.current == 5 ? root.x5 : root.current == 6 ? root.x6 : root.x7;
+        y: root.inset;
+        width: root.current == 0 ? b0.width : root.current == 1 ? b1.width : root.current == 2 ? b2.width : root.current == 3 ? b3.width
+            : root.current == 4 ? b4.width : root.current == 5 ? b5.width : root.current == 6 ? b6.width : b7.width;
+        height: root.height - 2 * root.inset;
+        border-radius: Theme.radius-xs;
+        border-width: 1px;
+        border-color: Theme.accent-border;
+        background: Theme.accent-soft;
+        animate x, width { duration: root.still ? 0ms : Theme.dur; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+    }
+    fs := FocusScope {
+        x: 0; width: 0;
+        enabled: !Ui.modal;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.DownArrow) { root.chosen(mod(root.current + 1, root.n)); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.UpArrow) { root.chosen(mod(root.current + root.n - 1, root.n)); return accept; }
+            return reject;
+        }
+    }
+    b0 := SegmentButton { x: root.x0; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[0]; active: root.current == 0; visible: root.options.length > 0; clicked => { root.chosen(0); } }
+    b1 := SegmentButton { x: root.x1; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[1]; active: root.current == 1; visible: root.options.length > 1; clicked => { root.chosen(1); } }
+    b2 := SegmentButton { x: root.x2; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[2]; active: root.current == 2; visible: root.options.length > 2; clicked => { root.chosen(2); } }
+    b3 := SegmentButton { x: root.x3; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[3]; active: root.current == 3; visible: root.options.length > 3; clicked => { root.chosen(3); } }
+    b4 := SegmentButton { x: root.x4; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[4]; active: root.current == 4; visible: root.options.length > 4; clicked => { root.chosen(4); } }
+    b5 := SegmentButton { x: root.x5; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[5]; active: root.current == 5; visible: root.options.length > 5; clicked => { root.chosen(5); } }
+    b6 := SegmentButton { x: root.x6; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[6]; active: root.current == 6; visible: root.options.length > 6; clicked => { root.chosen(6); } }
+    b7 := SegmentButton { x: root.x7; y: root.inset; width: self.natural + root.extra; height: thumb.height; pad: root.pad; option: root.options[7]; active: root.current == 7; visible: root.options.length > 7; clicked => { root.chosen(7); } }
+    if fs.has-focus && Ui.keyboard: Rectangle {
+        x: thumb.x - 1px; y: thumb.y - 1px; width: thumb.width + 2px; height: thumb.height + 2px;
+        border-width: 2px; border-color: Theme.accent-border; border-radius: Theme.radius-xs;
+    }
+}
+
+// Равные доли, каждый вариант берёт фокус Tab; вариантов столько, сколько подписей.
+export component Choice inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current;
+    callback chosen(int);
+    height: Theme.ctrl-h;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.bg-input;
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 3px;
+        for label[i] in root.labels: Press {
+            horizontal-stretch: 1;
+            preferred-width: 40px;
+            ring-offset: -2px;
+            border-radius: Theme.radius-xs;
+            border-width: 1px;
+            border-color: i == root.current ? Theme.accent-border : Theme.accent-border.with-alpha(0);
+            background: i == root.current ? Theme.accent-soft : self.has-hover ? Theme.bg-elevated : Theme.bg-elevated.with-alpha(0);
+            accessible-role: AccessibleRole.button;
+            accessible-label: label;
+            clicked => { root.chosen(i); }
+            Text {
+                x: 2px; width: parent.width - 4px; height: parent.height;
+                text: label; font-size: Theme.fs-sm; font-weight: 600;
+                color: i == root.current || parent.has-hover ? Theme.text-main : Theme.text-muted;
+                horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+            }
+        }
+    }
+}
+
+export component NavItem inherits Press {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    in property <int> badge;
+    in property <bool> preview-hover;
+    height: Theme.ctrl-h;
+    ring-offset: -2px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    property <bool> hover: !root.disabled && (root.has-hover || preview-hover);
+    border-color: active ? Theme.accent-border : Theme.accent-border.with-alpha(0);
+    background: active ? Theme.accent-soft : hover ? Theme.bg-elevated : Theme.bg-elevated.with-alpha(0);
+    opacity: root.disabled ? 0.45 : 1;
+    HorizontalLayout {
+        padding-left: 11px; padding-right: 11px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Icon { name: root.icon; color: root.active || root.hover ? Theme.text-main : Theme.text-muted; } }
+        Text { text: root.label; font-size: Theme.fs; font-weight: 600; color: root.active || root.hover ? Theme.text-main : Theme.text-muted; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        if root.badge > 0: VerticalLayout { alignment: center; Badge { count: root.badge; inline: true; } }
+    }
+}

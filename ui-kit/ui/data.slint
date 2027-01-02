@@ -1,0 +1,350 @@
+// Представление данных: плитка значка, строки списка и журнала, факт, путь, шаги.
+import { Theme } from "theme.slint";
+import { Ui } from "ui.slint";
+import { Press, TipArea } from "press.slint";
+import { Icon, Spinner, Logo } from "icon.slint";
+import { Button } from "button.slint";
+import { Check } from "inputs.slint";
+
+// Значок на мягкой подложке. tone: ok, warn, danger, accent, "" — нейтральный.
+export component IconTile inherits Rectangle {
+    in property <string> icon; // "logo" — знак Kikita
+    in property <string> tone;
+    in property <length> size: 36px;
+    in property <length> icon-size: 20px;
+    in property <bool> round;
+    property <color> ink: tone == "ok" ? Theme.ok : tone == "warn" ? Theme.warn : tone == "danger" ? Theme.danger : tone == "accent" ? Theme.accent-text : Theme.text-muted;
+    width: size;
+    height: size;
+    border-radius: round ? size / 2 : size >= 56px ? Theme.radius-lg : Theme.radius-sm;
+    background: tone == "ok" ? Theme.ok-soft : tone == "warn" ? Theme.warn-soft : tone == "danger" ? Theme.danger-soft : tone == "accent" ? Theme.accent-soft : Theme.bg-elevated;
+    if root.icon != "logo": Icon { name: root.icon; size: root.icon-size; color: root.ink; }
+    if root.icon == "logo": Logo { size: root.icon-size; }
+}
+
+// Строка списка 52px: значок с отметкой выбора, два текста, знак состояния.
+export component ListRow inherits Rectangle {
+    in property <string> name;
+    in property <string> sub;
+    in property <string> icon; // "logo" — знак Kikita
+    in property <string> mark-icon; // "spinner" — идёт работа
+    in property <string> mark-tone; // ok, warn, danger, accent
+    in property <bool> checkable;
+    in property <bool> checked;
+    in property <bool> selected;
+    in property <bool> selecting;
+    in property <bool> focused;
+    // подсказки значка состояния и флажка
+    in property <string> mark-tip;
+    in property <string> check-tip;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.name + ", " + root.sub + (root.mark-tip == "" ? "" : ", " + root.mark-tip);
+    callback open;
+    callback toggle;
+    property <bool> hover: ta.has-hover || mark-area.has-hover || state-area.has-hover;
+    property <bool> show-check: (checkable && (hover || selecting)) || checked;
+    height: 52px;
+    border-radius: Theme.radius-sm;
+    background: hover && !selected ? Theme.bg-elevated : Theme.bg-elevated.with-alpha(0);
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && self.has-hover) {
+                Ui.keyboard = false;
+                if (e.modifiers.control || e.modifiers.meta) { root.toggle(); } else { root.open(); }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-3;
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px; height: 32px;
+                border-radius: Theme.radius-sm;
+                background: root.selected || root.hover ? Theme.bg-dialog : Theme.bg-elevated;
+                animate background { duration: Theme.dur-fast; }
+                if root.icon != "logo": Icon {
+                    name: root.icon; size: 18px;
+                    opacity: root.show-check ? 0 : 1;
+                    animate opacity { duration: Theme.dur-fast; }
+                }
+                if root.icon == "logo": Logo { size: 18px; }
+                Check {
+                    x: 8px; y: 8px;
+                    checked: root.checked;
+                    opacity: root.show-check ? 1 : 0;
+                    animate opacity { duration: Theme.dur-fast; }
+                }
+                mark-area := TipArea {
+                    tip: root.check-tip;
+                    enabled: root.show-check;
+                    mouse-cursor: pointer;
+                    clicked => { Ui.keyboard = false; root.toggle(); }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.name; font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; overflow: elide; }
+            Text { text: root.sub; font-size: Theme.fs-sm; color: Theme.text-muted; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 16px;
+            Rectangle {
+                width: 16px; height: 16px;
+                property <color> tone: root.mark-tone == "ok" ? Theme.ok : root.mark-tone == "warn" ? Theme.warn
+                    : root.mark-tone == "danger" ? Theme.danger : root.mark-tone == "accent" ? Theme.accent-text : Theme.text-muted;
+                if root.mark-icon == "spinner": Spinner { size: 14px; color: parent.tone; }
+                if root.mark-icon != "spinner" && root.mark-icon != "": Icon { name: root.mark-icon; color: parent.tone; }
+                // область шире значка; щелчок по ней выбирает строку, как везде
+                state-area := TipArea {
+                    x: -8px; y: -8px; width: 32px; height: 32px;
+                    tip: root.mark-tip;
+                    focused: root.focused;
+                    mouse-cursor: pointer;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && self.has-hover) {
+                            Ui.keyboard = false;
+                            if (e.modifiers.control || e.modifiers.meta) { root.toggle(); } else { root.open(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.focused: Rectangle {
+        border-width: 2px; border-color: Theme.accent-border; border-radius: Theme.radius-sm;
+    }
+}
+
+// Подсветка выбранной строки; переезжает под строками.
+export component ListCursor inherits Rectangle {
+    height: 52px;
+    border-radius: Theme.radius-sm;
+    background: Theme.accent-soft;
+}
+
+// Строка журнала: время, знак уровня, текст.
+export component JournalLine inherits HorizontalLayout {
+    in property <string> time;
+    in property <string> level; // info, ok, warn, error
+    in property <string> level-tip;
+    in property <string> text;
+    padding-top: 6px; padding-bottom: 6px; padding-left: Theme.space-1; padding-right: Theme.space-3;
+    spacing: Theme.space-2;
+    VerticalLayout {
+        width: 62px;
+        alignment: start;
+        padding-top: 2px;
+        Text { text: root.time; font-family: Theme.font-mono; font-size: Theme.fs-sm; color: Theme.text-muted; }
+    }
+    VerticalLayout {
+        alignment: start;
+        padding-top: 1px;
+        Rectangle {
+            width: 14px; height: 14px;
+            accessible-role: AccessibleRole.image;
+            accessible-label: root.level-tip;
+            Icon {
+                name: root.level == "ok" ? "check-circle" : root.level == "warn" ? "alert" : root.level == "error" ? "x-circle" : "info";
+                color: root.level == "ok" ? Theme.ok : root.level == "warn" ? Theme.warn : root.level == "error" ? Theme.danger : Theme.accent-text;
+            }
+            TipArea { tip: root.level-tip; }
+        }
+    }
+    Text { text: root.text; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+// Серая строка с треугольником: раскрывает второстепенное.
+export component Disclosure inherits Press {
+    in property <string> label;
+    in property <bool> open;
+    height: Theme.ctrl-h-sm;
+    border-radius: Theme.radius-sm;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    HorizontalLayout {
+        spacing: 5px;
+        Text { text: root.open ? "▼" : "▶"; font-size: 9px; color: Theme.text-muted; vertical-alignment: center; }
+        Text { text: root.label; font-size: Theme.fs-sm; color: Theme.text-muted; vertical-alignment: center; }
+    }
+}
+
+// Подпись и значение; copy — кнопка копирования.
+export component Fact inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    in property <bool> copy;
+    in property <string> copy-tip;
+    callback copied;
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 100px;
+    Text { text: root.label; font-size: Theme.fs-sm; color: Theme.text-muted; overflow: elide; }
+    HorizontalLayout {
+        min-height: Theme.ctrl-h-sm;
+        spacing: Theme.space-1;
+        alignment: start;
+        Text {
+            text: root.value;
+            font-size: Theme.fs;
+            font-weight: root.mono ? 400 : 600;
+            font-family: root.mono ? Theme.font-mono : Theme.font-sans;
+            color: Theme.text-main;
+            vertical-alignment: center;
+            wrap: char-wrap;
+        }
+        if root.copy: VerticalLayout {
+            alignment: center;
+            Button { icon: "copy"; icon-only: true; size: "sm"; variant: "ghost"; tip: root.copy-tip; clicked => { root.copied(); } }
+        }
+    }
+}
+
+// Блок фактов на приподнятой подложке.
+export component FactBox inherits Rectangle {
+    background: Theme.bg-elevated;
+    border-radius: Theme.radius-md;
+}
+
+// Путь или вариант выбора в диалоге.
+export component PathButton inherits Press {
+    in property <string> path;
+    in property <string> note;
+    in property <bool> valid: true;
+    in property <bool> current;
+    in-dialog: true;
+    ring-offset: 0px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: root.has-hover || current ? Theme.accent-border : Theme.border-subtle;
+    background: root.has-hover || current ? Theme.accent-soft : Theme.bg-input;
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding-left: 11px; padding-right: 11px; padding-top: 9px; padding-bottom: 9px;
+        spacing: 10px;
+        VerticalLayout { alignment: start; Icon { name: root.valid ? "folder" : "alert"; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text { text: root.path; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+            Text { text: root.note; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+}
+
+// Кружок шага 24px: номер, «сделано» или ошибка.
+component Dot inherits Rectangle {
+    width: 24px; height: 24px; border-radius: 12px; border-width: 2px;
+}
+
+// Шаг хода установки с линией к предыдущему. state: wait, active, done, error.
+export component StepperItem inherits Rectangle {
+    in property <string> label;
+    in property <string> state;
+    in property <bool> first;
+    in property <bool> tiny;
+    in property <bool> still;
+    property <bool> reached: state != "wait";
+    property <duration> d: still ? 0ms : Theme.dur;
+    property <bool> show-label: !tiny || state == "active" || state == "error";
+    // высота по самой широкой (жирной) подписи: длинная не обрезается, смена этапа ничего не сдвигает
+    min-height: caption.y + measure.preferred-height;
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 40px;
+    if !root.first: Rectangle {
+        x: -root.width / 2 + 16px;
+        width: root.width - 32px;
+        y: 11px;
+        height: 2px;
+        background: root.reached ? Theme.accent : Theme.border-subtle;
+        animate background { duration: root.d; }
+    }
+    Dot {
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        border-color: root.state == "done" ? Theme.accent-fill : root.state == "active" ? Theme.accent-border : root.state == "error" ? Theme.danger : Theme.border-strong;
+        background: root.state == "done" ? Theme.accent-fill : root.state == "active" ? Theme.accent-soft : root.state == "error" ? Theme.danger-soft : Theme.accent-soft.with-alpha(0);
+        animate background, border-color { duration: root.d; }
+        if root.state == "done": Icon { name: "check"; size: 14px; color: Theme.on-accent; }
+        if root.state == "error": Icon { name: "x"; size: 14px; color: Theme.danger; }
+    }
+    measure := Text {
+        visible: false;
+        width: caption.width;
+        height: 0px;
+        wrap: word-wrap;
+        text: root.label;
+        font-size: Theme.fs-sm;
+        font-weight: 600;
+    }
+    caption := Text {
+        visible: root.show-label;
+        x: root.tiny ? (parent.width - self.width) / 2 : 2px;
+        width: root.tiny ? measure.preferred-width : parent.width - 4px;
+        y: 28px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        text: root.label;
+        font-size: Theme.fs-sm;
+        font-weight: root.state == "active" || root.state == "error" ? 600 : 400;
+        color: root.state == "active" || root.state == "error" ? Theme.text-main : Theme.text-muted;
+    }
+}
+
+// Пронумерованный шаг настройки с действием; на узком экране кнопка уходит вниз.
+export component NumberedStep inherits VerticalLayout {
+    in property <int> number;
+    in property <bool> done;
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> tiny;
+    in property <bool> has-action;
+    in property <string> action-label;
+    in property <bool> action-off;
+    in property <string> action-reason;
+    in property <string> key;
+    callback action;
+    spacing: Theme.space-2;
+    HorizontalLayout {
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: center;
+            Dot {
+                border-color: root.done ? Theme.ok : Theme.border-strong;
+                background: root.done ? Theme.ok-soft : Theme.ok-soft.with-alpha(0);
+                if root.done: Icon { name: "check"; size: 14px; color: Theme.ok; }
+                if !root.done: Text { text: root.number; font-size: Theme.fs-sm; font-weight: 600; color: Theme.text-muted; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.title; font-size: Theme.fs; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+            Text { text: root.detail; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+        if !root.tiny && root.has-action: VerticalLayout {
+            alignment: center;
+            Button {
+                min-width: 100px; size: "sm"; label: root.action-label; focus-key: root.key;
+                off: root.action-off; tip: self.off ? root.action-reason : "";
+                clicked => { root.action(); }
+            }
+        }
+    }
+    if root.tiny && root.has-action: HorizontalLayout {
+        padding-left: 36px;
+        alignment: start;
+        Button { min-width: 100px; size: "sm"; label: root.action-label; focus-key: root.key; off: root.action-off; clicked => { root.action(); } }
+    }
+}

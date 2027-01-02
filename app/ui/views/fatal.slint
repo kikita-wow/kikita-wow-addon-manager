@@ -1,0 +1,30 @@
+// Окно вместо тихого выхода: программа не запустилась, и вот почему.
+
+export component FatalWindow inherits Window {
+    in property <string> heading;
+    in property <string> text;
+    in property <string> detail;
+    in property <string> close-label;
+    callback dismiss();
+    title: "Kikita WoW Addon Manager";
+    width: 460px;
+    default-font-family: "Segoe UI";
+    background: Theme.bg-dialog;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout { alignment: center; Icon { name: "alert"; size: 22px; color: Theme.danger; } }
+            Text { text: root.heading; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        Text { text: root.text; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; }
+        if root.detail != "": Text { text: root.detail; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            Button { label: root.close-label; variant: "primary"; clicked => { root.dismiss(); } }
+        }
+    }
+}import { Theme, Icon, Button } from "@kit";
+

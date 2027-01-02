@@ -1,26 +1,25 @@
-"""Stage the manager and Advanced Login release assets after committing sources."""
+"""Stage the manager release assets after committing sources."""
 import hashlib
 import json
 import shutil
 import subprocess
+import sys
 import tomllib
 import zipfile
 from pathlib import Path
 
 manager = Path(__file__).resolve().parents[1]
-addon = manager.parent / "kikita-wow-advanced-login"
-version = tomllib.loads((manager / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+version = tomllib.loads((manager / "app/Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 stage = manager / f"target/release-staging-{version}"
 stage.mkdir(exist_ok=True)
 source_name = f"kikita-wow-addon-manager-{version}-corresponding-source.zip"
+licenses = "THIRD-PARTY-LICENSES.txt"
+subprocess.run([sys.executable, str(manager / "tools/collect-licenses.py"), str(manager / "target" / licenses)], check=True)
 specs = {
     "manager": (manager, version, [
         (manager / "target/release/KikitaWoWAddonManager.exe", "KikitaWoWAddonManager.exe"),
         (manager / "target" / source_name, source_name),
-    ]),
-    "advanced-login": (addon, "0.1.1", [
-        (addon / "dist/kikita-wow-advanced-login.zip", "kikita-wow-advanced-login.zip"),
-        (manager / "bundled/kikita-wow-advanced-login-module.zip", "kikita-wow-advanced-login-module.zip"),
+        (manager / "target" / licenses, licenses),
     ]),
 }
 manifest = {}
@@ -33,7 +32,7 @@ for key, (repo, release_version, files) in specs.items():
         if name == source_name:
             with zipfile.ZipFile(source) as archive:
                 prefix = f"kikita-wow-addon-manager-{version}/"
-                for required in ("Cargo.toml", "Cargo.lock", "LICENSE", "DEPENDENCY-NOTICES.txt", "BUILD-SOURCE.txt"):
+                for required in ("Cargo.toml", "app/Cargo.toml", "Cargo.lock", "LICENSE", "DEPENDENCY-NOTICES.txt", "BUILD-SOURCE.txt"):
                     archive.getinfo(prefix + required)
         shutil.copyfile(source, dest / name)
         digest = hashlib.sha256((dest / name).read_bytes()).hexdigest()

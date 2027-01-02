@@ -20,7 +20,7 @@ result = subprocess.run(
 config = result.stdout.replace('directory = "target/corresponding-vendor"', 'directory = "vendor/rust"')
 if 'directory = "vendor/rust"' not in config:
     raise RuntimeError("Cargo did not produce the expected vendor configuration")
-package = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+package = tomllib.loads((root / "app/Cargo.toml").read_text(encoding="utf-8"))["package"]
 prefix = f'{package["name"]}-{package["version"]}'
 files = subprocess.check_output(
     ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root,
@@ -36,7 +36,7 @@ for directory in sorted(vendor.iterdir(), key=lambda p: p.name):
 destination = target / f"{prefix}-corresponding-source.zip"
 with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, strict_timestamps=False) as archive:
     for name in sorted(set(files)):
-        if not name or name in {".cargo/config.toml", "bundled/KikitaWoWVoice.exe"}:
+        if not name or name == ".cargo/config.toml":
             continue
         path = root / name
         if not path.is_file() or path.is_symlink():

@@ -1,0 +1,126 @@
+import { Theme } from "theme.slint";
+import { Press } from "press.slint";
+import { Icon, Spinner } from "icon.slint";
+
+// Кружок с числом: на углу кнопки или в строке.
+export component Badge inherits Rectangle {
+    in property <int> count;
+    in property <string> tone; // "", ok, warn, danger
+    in property <bool> inline;
+    width: max(18px, number.preferred-width + 10px);
+    height: 18px;
+    border-radius: 9px;
+    border-width: inline ? 0px : 1.5px;
+    border-color: Theme.bg-dialog;
+    background: tone == "ok" ? Theme.ok : tone == "warn" ? Theme.warn : tone == "danger" ? Theme.danger-fill : Theme.accent-fill;
+    number := Text {
+        text: root.count;
+        font-family: Theme.font-mono;
+        font-size: Theme.fs-sm;
+        font-weight: 600;
+        color: root.tone == "ok" ? Theme.on-ok : root.tone == "warn" ? Theme.on-warn : root.tone == "danger" ? Theme.on-danger : Theme.on-accent;
+    }
+}
+
+export component Button inherits Press {
+    in property <string> label;
+    in property <string> icon;
+    in property <string> variant; // "", primary, danger, ghost
+    in property <string> size: "md"; // sm, md, lg
+    in property <bool> loading;
+    in property <bool> off;
+    in property <string> reason;
+    in property <bool> icon-only;
+    in property <bool> active; // включено: например, открытые настройки
+    in property <bool> block;
+    in property <int> badge;
+    // принудительный вид для галереи
+    in property <bool> preview-hover;
+    property <bool> hover: !root.disabled && (root.has-hover || preview-hover);
+    property <bool> down: !root.disabled && root.pressed;
+    // filter: brightness() эталона: у прозрачной кнопки его нет
+    property <float> k: variant == "ghost" || active ? 1
+        : variant == "primary" ? (hover ? 0.92 : down ? 0.9 : 1)
+        : down ? 0.9 : hover ? 1.08 : 1;
+    in property <color> text-color: active ? Theme.accent-text
+        : variant == "primary" ? Theme.on-accent
+        : variant == "ghost" ? (hover ? Theme.text-main : Theme.accent-text)
+        : variant == "danger" && hover ? Theme.on-danger : Theme.text-main;
+    in property <int> weight: 600;
+    property <color> ink: Theme.brightness(text-color, k);
+    property <length> pad: icon-only ? 0px : size == "sm" ? Theme.ctrl-pad-x-sm : size == "lg" ? Theme.ctrl-pad-x-lg
+        : variant == "ghost" ? Theme.space-2 : Theme.ctrl-pad-x;
+
+    disabled: off || loading;
+    height: size == "sm" ? Theme.ctrl-h-sm : size == "lg" ? Theme.ctrl-h-lg : Theme.ctrl-h;
+    min-width: icon-only ? root.height : row.preferred-width;
+    preferred-width: self.min-width;
+    horizontal-stretch: block ? 1 : 0;
+    border-radius: Theme.radius-sm;
+    opacity: off ? 0.45 : loading ? 0.8 : 1;
+    animate opacity { duration: Theme.dur; }
+
+    face := Rectangle {
+        x: 0;
+        y: root.down && !(root.variant == "ghost" && root.hover) ? 1px : 0px;
+        width: 100%;
+        height: 100%;
+        border-radius: root.border-radius;
+        border-width: 1px;
+        background: Theme.brightness(root.active ? Theme.accent-soft
+            : root.variant == "primary" ? Theme.accent-fill
+            : root.variant == "danger" ? (root.hover ? Theme.danger-fill : Theme.danger-soft)
+            : root.variant == "ghost" ? (root.hover ? Theme.bg-elevated : Theme.bg-elevated.with-alpha(0))
+            : Theme.bg-elevated, root.k);
+        border-color: Theme.brightness(root.active ? Theme.accent-border
+            : root.variant == "ghost" ? Theme.accent-border.with-alpha(0)
+            : root.hover ? (root.variant == "danger" ? Theme.danger-fill : Theme.accent-border)
+            : root.variant == "primary" ? Theme.accent-fill
+            : root.variant == "danger" ? Theme.danger : Theme.border-strong, root.k);
+        animate background, border-color { duration: Theme.dur-fast; }
+
+        row := HorizontalLayout {
+            // 1px рамки эталона входит в ширину
+            padding-left: root.icon-only ? 0px : root.pad + 1px;
+            padding-right: self.padding-left;
+            spacing: 7px;
+            alignment: center;
+            if root.loading: VerticalLayout {
+                alignment: center;
+                Spinner { size: 14px; color: root.ink; }
+            }
+            if !root.loading && root.icon != "": VerticalLayout {
+                alignment: center;
+                Icon { name: root.icon; color: root.ink; }
+            }
+            if !root.icon-only && root.label != "": Text {
+                text: root.label;
+                color: root.ink;
+                font-size: root.size == "sm" ? Theme.fs-sm : root.size == "lg" ? Theme.fs-md : Theme.fs;
+                font-weight: root.weight;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.badge > 0: Badge {
+        x: root.width - self.width + 6px;
+        y: -6px;
+        count: root.badge;
+    }
+}
+
+// Кнопка заголовка окна.
+export component WinButton inherits Press {
+    in property <string> icon;
+    in property <length> icon-size: 14px;
+    in property <bool> danger;
+    horizontal-stretch: 0;
+    ring-offset: -4px;
+    background: root.has-hover ? (danger ? Theme.danger-fill : Theme.bg-elevated) : Theme.bg-elevated.with-alpha(0);
+    animate background { duration: Theme.dur-fast; }
+    Icon {
+        name: root.icon;
+        size: root.icon-size;
+        color: root.has-hover ? (root.danger ? Theme.on-danger : Theme.text-main) : Theme.text-muted;
+    }
+}

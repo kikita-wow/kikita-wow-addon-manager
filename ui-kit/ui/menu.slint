@@ -1,0 +1,127 @@
+// Выпадающее меню и пункт списка.
+import { Theme } from "theme.slint";
+import { Press } from "press.slint";
+import { Icon } from "icon.slint";
+
+export component MenuItem inherits Press {
+    in property <int> idx;
+    // номер запроса * 100 + номер пункта, которому передать фокус
+    in property <int> focus-request;
+    callback focused(int);
+    changed focus-request => { if (mod(self.focus-request, 100) == self.idx) { self.grab(); } }
+    changed has-focus => { if (self.has-focus) { self.focused(self.idx); } }
+    in property <string> icon;
+    in property <string> label;
+    in property <string> sub;
+    // путь целиком; не влез — показывается sub
+    in property <string> sub-full;
+    in property <string> hint;
+    in property <bool> checked;
+    in property <bool> danger;
+    property <color> ink: checked ? Theme.gold-text : danger ? Theme.danger-text : Theme.text-main;
+    in-dialog: true;
+    height: sub == "" ? Theme.ctrl-h-sm : 50px;
+    no-ring: true;
+    border-radius: Theme.radius-xs;
+    border-width: root.show-focus ? 1px : 0px;
+    border-color: Theme.accent-border;
+    background: self.has-hover || self.has-focus ? Theme.accent-soft : Theme.accent-soft.with-alpha(0);
+    opacity: root.disabled ? 0.45 : 1;
+    HorizontalLayout {
+        padding-left: Theme.space-2; padding-right: Theme.space-2;
+        spacing: Theme.space-2;
+        if root.icon != "": VerticalLayout { alignment: center; width: 16px; Icon { name: root.icon; color: root.ink; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; font-size: Theme.fs; font-weight: root.sub != "" ? 700 : root.checked ? 600 : 400; color: root.ink; overflow: elide; }
+            if root.sub != "": sub-box := Rectangle {
+                height: sub-line.preferred-height;
+                full := Text { visible: false; width: 0; height: 0; text: root.sub-full; font-size: Theme.fs-sm; }
+                sub-line := Text {
+                    x: 0; width: parent.width;
+                    text: root.sub-full != "" && full.preferred-width <= sub-box.width ? root.sub-full : root.sub;
+                    font-size: Theme.fs-sm; color: Theme.text-muted; overflow: elide;
+                }
+            }
+        }
+        if root.hint != "": Text { text: root.hint; font-size: Theme.fs-sm; color: Theme.text-muted; vertical-alignment: center; }
+        if root.sub != "" || root.checked: VerticalLayout { alignment: center; width: 16px; if root.checked: Icon { name: "check"; color: Theme.gold-text; } }
+    }
+}
+
+export component MenuSeparator inherits VerticalLayout {
+    padding-left: Theme.space-1; padding-right: Theme.space-1;
+    padding-top: 2px; padding-bottom: 2px;
+    Rectangle { height: 1px; background: Theme.border-subtle; }
+}
+
+// Панель меню и списка.
+export component MenuFrame inherits Rectangle {
+    background: Theme.bg-dialog;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    border-radius: Theme.radius-sm;
+    drop-shadow-blur: Theme.shadow-popover-blur;
+    drop-shadow-offset-y: Theme.shadow-popover-y;
+    drop-shadow-color: Theme.shadow-popover-color;
+}
+
+// Выпадающая панель: стрелки ходят по пунктам, щелчок мимо закрывает.
+export component Popup inherits Rectangle {
+    in property <length> px;
+    in property <length> py;
+    in property <length> menu-width;
+    in property <int> count;
+    in-out property <int> at;
+    out property <int> request;
+    callback dismiss;
+    property <int> seq;
+    function step(d: int) {
+        self.at = mod(self.at + d + self.count, self.count);
+        self.seq += 1;
+        self.request = self.seq * 100 + self.at;
+    }
+    TouchArea { clicked => { root.dismiss(); } }
+    FocusScope {
+        x: root.px;
+        y: root.py;
+        width: root.menu-width;
+        height: frame.preferred-height;
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.step(1); return accept; }
+            if (e.text == Key.UpArrow) { root.step(-1); return accept; }
+            return reject;
+        }
+        frame := MenuFrame {
+            preferred-height: column.preferred-height;
+            column := VerticalLayout {
+                padding: Theme.space-1 + 1px;
+                spacing: 2px;
+                @children
+            }
+        }
+    }
+}
+
+// Строка прокручиваемого списка с клавиатурным курсором.
+export component OptionRow inherits Rectangle {
+    in property <string> label;
+    in property <string> note;
+    in property <bool> checked;
+    in property <bool> cursor;
+    callback clicked;
+    height: Theme.ctrl-h-sm;
+    border-radius: Theme.radius-xs;
+    background: touch.has-hover || cursor ? Theme.accent-soft : Theme.accent-soft.with-alpha(0);
+    accessible-role: list-item;
+    accessible-label: root.label + " " + root.note;
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: Theme.space-2; padding-right: 14px;
+        spacing: Theme.space-2;
+        Text { text: root.label; font-size: Theme.fs; font-weight: root.checked ? 600 : 400; color: root.checked ? Theme.gold-text : Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: root.note; font-size: Theme.fs-sm; color: Theme.text-muted; vertical-alignment: center; }
+        VerticalLayout { alignment: center; width: 16px; if root.checked: Icon { name: "check"; color: Theme.gold-text; } }
+    }
+}

@@ -1,0 +1,257 @@
+import { Theme, Ui, Icons, Icon, Spinner, Logo, Badge, Button, WinButton, Pill, Alert, Progress, Steps, Tooltip, TooltipLayer, Toast, EmptyState,
+    Collapse, Scroll, Divider, Backdrop, DialogPanel, DialogHeader, Input, InlineEdit, TextArea, Check, CheckRow, SwitchRow, Slider, Keybind, Dropdown,
+    Segmented, Choice, NavItem, MenuItem, MenuSeparator, MenuFrame, OptionRow, IconTile, ListRow, ListCursor, JournalLine, Fact, FactBox, PathButton,
+    StepperItem, NumberedStep, Disclosure } from "@kit";
+export { Theme }
+
+component Head inherits Text { font-size: Theme.fs-md; font-weight: 600; color: Theme.text-main; }
+component Cap inherits Text { font-size: Theme.fs-sm; color: Theme.text-muted; }
+component Line inherits HorizontalLayout { spacing: 8px; alignment: start; }
+component Column inherits VerticalLayout { spacing: 10px; alignment: start; horizontal-stretch: 1; preferred-width: 10px; }
+
+component Buttons inherits VerticalLayout {
+    spacing: 10px;
+    alignment: start;
+    Head { text: "Кнопки: обычная, наведение, выключена, загрузка"; }
+    for v in ["", "primary", "danger", "ghost"]: Line {
+        Button { variant: v; label: "Обычная"; icon: "download"; }
+        Button { variant: v; label: "Наведение"; icon: "download"; preview-hover: true; }
+        Button { variant: v; label: "Выключена"; icon: "download"; off: true; }
+        Button { variant: v; label: "Загрузка"; loading: true; }
+    }
+    Line {
+        Button { label: "sm"; size: "sm"; }
+        Button { label: "обычная"; }
+        Button { label: "lg"; size: "lg"; variant: "primary"; }
+        Button { icon: "refresh"; icon-only: true; }
+        Button { icon: "gear"; icon-only: true; active: true; }
+        Button { label: "Обновления"; badge: 3; }
+    }
+    Line {
+        Pill { text: "0.4.1"; tone: ""; }
+        Pill { text: "готово"; icon: "check"; }
+        Pill { text: "обновление"; tone: "warn"; icon: "update"; }
+        Pill { text: "ошибка"; tone: "danger"; icon: "x"; }
+        Pill { text: "выбрано"; tone: "accent"; }
+        Badge { count: 2; inline: true; tone: "ok"; }
+        Badge { count: 2; inline: true; tone: "warn"; }
+        Badge { count: 2; inline: true; tone: "danger"; }
+    }
+    Line {
+        Rectangle { width: 40px; height: 36px; WinButton { width: 100%; height: 100%; icon: "minus"; } }
+        Rectangle { width: 40px; height: 36px; WinButton { width: 100%; height: 100%; icon: "square"; } }
+        Rectangle { width: 40px; height: 36px; WinButton { width: 100%; height: 100%; icon: "x"; danger: true; } }
+        Logo { size: 24px; }
+        Spinner { }
+        Spinner { size: 28px; color: Theme.accent-text; }
+    }
+    Head { text: "Сообщения"; }
+    Alert { tone: "info"; text: "Разрешения задаются в игре через /kial."; }
+    Alert { tone: "ok"; text: "Калибровка сохранена."; }
+    Alert { tone: "warn"; title: "Игра открыта"; text: "Закройте World of Warcraft перед установкой."; }
+    Alert { tone: "danger"; text: "Контрольная сумма файла не совпала."; VerticalLayout { alignment: center; Button { label: "Повторить"; size: "sm"; } } }
+    Alert { bar: true; text: "Полоса под шапкой."; VerticalLayout { alignment: center; Button { label: "Действие"; size: "sm"; } } }
+    Head { text: "Ход операции"; }
+    Progress { value: 0; }
+    Progress { value: 45; }
+    Progress { value: 100; tone: "ok"; }
+    Progress { value: 70; tone: "danger"; }
+    Progress { indeterminate: true; }
+    Steps { total: 5; done: 2; }
+}
+
+component Fields inherits HorizontalLayout {
+    spacing: 24px;
+    Column {
+        Head { text: "Поля"; }
+        Input { label: "Обычное"; value: "Kikita"; hint: "Подсказка под полем"; }
+        Input { label: "Фокус"; value: "Kikita"; preview-focus: true; }
+        Input { label: "Выключено"; value: "Kikita"; live: false; }
+        Input { label: "Ошибка"; error: "Укажите имя игрового аккаунта."; }
+        Input { size: "sm"; placeholder: "Маленькое, пустое"; }
+        Input { size: "lg"; value: "Большое"; }
+        InlineEdit { text: "Правка на месте"; }
+        TextArea { value: "{\"addon\":\"inventory\"}"; }
+        Dropdown { text: "Все локации"; }
+        Dropdown { text: "Открыт"; open: true; }
+        Dropdown { text: "Выключен"; disabled: true; }
+    }
+    Column {
+        Head { text: "Выбор"; }
+        CheckRow { label: "Выключен"; }
+        CheckRow { label: "Включён"; checked: true; }
+        CheckRow { label: "Частично"; mixed: true; }
+        CheckRow { label: "Недоступен"; checked: true; disabled: true; }
+        CheckRow { label: "Радио"; radio: true; checked: true; }
+        CheckRow { label: "Радио выкл"; radio: true; }
+        SwitchRow { label: "Переключатель выкл"; }
+        SwitchRow { label: "Переключатель вкл"; note: "С пояснением"; checked: true; }
+        SwitchRow { label: "Недоступен"; disabled: true; }
+        Segmented { options: [{ label: "Все", count: 6 }, { label: "Обновления", count: 2 }, { label: "Нет", count: 1 }]; }
+        Segmented { size: "md"; current: 1; options: [{ label: "Один", no-count: true }, { label: "Два", no-count: true }]; }
+        Segmented { size: "lg"; current: 2; options: [{ label: "А", no-count: true }, { label: "Б", no-count: true }, { label: "В", no-count: true }]; }
+        Choice { labels: ["Как в системе", "Светлая", "Тёмная"]; current: 2; }
+        Slider { label: "Колонки"; minimum: 6; maximum: 16; value: 10; }
+        Slider { label: "Уровни"; minimum: 1; maximum: 80; range: true; low: 20; value: 70; }
+        Slider { label: "Выключен"; value: 40; off: true; }
+        Keybind { label: "Говорить"; value: "ALT + V"; }
+        Keybind { label: "Захват"; value: "Нажмите клавиши…"; capturing: true; }
+        Keybind { label: "Выключено"; value: "F8"; disabled: true; }
+    }
+}
+
+component Lists inherits HorizontalLayout {
+    spacing: 24px;
+    Column {
+        Head { text: "Списки"; }
+        Rectangle {
+            height: 164px;
+            background: Theme.bg-panel;
+            ListCursor { y: 54px; width: parent.width; }
+            ListRow { y: 0; height: 52px; width: parent.width; name: "Voice Input"; sub: "0.3.0 → 0.3.1"; icon: "mic"; mark-icon: "update"; mark-tone: "accent"; checkable: true; }
+            ListRow { y: 54px; height: 52px; width: parent.width; name: "Inventory"; sub: "Установлен"; icon: "bag"; mark-icon: "check"; mark-tone: "ok"; selected: true; focused: true; }
+            ListRow { y: 108px; height: 52px; width: parent.width; name: "Who Filter"; sub: "Не установлен"; icon: "search-users"; checkable: true; checked: true; mark-icon: "spinner"; }
+        }
+        NavItem { icon: "grid"; label: "Обычный"; }
+        NavItem { icon: "grid"; label: "Наведение"; preview-hover: true; }
+        NavItem { icon: "grid"; label: "Активный"; active: true; badge: 3; }
+        NavItem { icon: "grid"; label: "Выключен"; disabled: true; }
+        Line {
+            IconTile { icon: "folder"; tone: "ok"; }
+            IconTile { icon: "folder"; tone: "warn"; }
+            IconTile { icon: "folder"; tone: "danger"; }
+            IconTile { icon: "mic"; icon-size: 18px; round: true; }
+            IconTile { icon: "logo"; tone: "accent"; size: 56px; icon-size: 28px; }
+        }
+        PathButton { path: "D:\\Games\\WoW"; note: "Найдена по запущенной игре"; }
+        PathButton { path: "E:\\Old"; note: "Нет Wow.exe"; valid: false; current: true; }
+        FactBox {
+            HorizontalLayout {
+                padding: 12px; spacing: 16px;
+                Fact { label: "Установлено"; value: "0.3.0"; }
+                Fact { label: "Команда"; value: "/kiv"; mono: true; copy: true; }
+            }
+        }
+    }
+    Column {
+        Head { text: "Меню"; }
+        MenuFrame {
+            VerticalLayout {
+                padding: 5px; spacing: 2px;
+                MenuItem { label: "Проверить"; icon: "refresh"; }
+                MenuItem { label: "Выбрано"; checked: true; }
+                MenuItem { label: "Основная игра"; sub: "D:\\Games\\WoW"; hint: "2"; }
+                MenuItem { label: "Недоступно"; icon: "lock"; disabled: true; }
+                MenuSeparator { }
+                MenuItem { label: "Удалить"; icon: "trash"; danger: true; }
+                OptionRow { label: "Русский"; note: "скачан"; checked: true; }
+                OptionRow { label: "English"; note: "40 МБ"; cursor: true; }
+            }
+        }
+        Head { text: "Шаги"; }
+        HorizontalLayout {
+            StepperItem { label: "Загрузка"; state: "done"; first: true; }
+            StepperItem { label: "Проверка"; state: "active"; }
+            StepperItem { label: "Замена"; state: "error"; }
+            StepperItem { label: "Готово"; state: "wait"; }
+        }
+        Disclosure { label: "Подробности"; }
+        NumberedStep { number: 1; done: true; title: "Разрешения"; detail: "Заданы в игре"; }
+        NumberedStep { number: 2; title: "Профиль"; detail: "Не настроен"; has-action: true; action-label: "Настроить"; }
+        Head { text: "Журнал"; }
+        VerticalLayout {
+            JournalLine { time: "12:00:01"; level: "info"; text: "Проверка обновлений."; }
+            JournalLine { time: "12:00:02"; level: "ok"; text: "Установлено."; }
+            JournalLine { time: "12:00:03"; level: "warn"; text: "Нет сети."; }
+            JournalLine { time: "12:00:04"; level: "error"; text: "Файл повреждён."; }
+        }
+    }
+}
+
+component Overlays inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    Head { text: "Диалог"; }
+    Rectangle {
+        height: 230px;
+        Backdrop { }
+        DialogPanel {
+            width: 420px; height: dialog.preferred-height;
+            dialog := VerticalLayout {
+                DialogHeader { title: "Удалить пароль?"; subtitle: "/kial"; }
+                VerticalLayout { padding: 16px; padding-top: 12px; padding-bottom: 12px; Text { text: "Пароль будет удалён из Windows."; font-size: Theme.fs; color: Theme.text-main; } }
+                HorizontalLayout { padding: 16px; padding-top: 0px; spacing: 8px; alignment: end; Button { label: "Отмена"; } Button { label: "Удалить"; variant: "danger"; } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 24px;
+        Column {
+            Head { text: "Подсказка и уведомления"; }
+            Line { Tooltip { title: "Voice Input"; text: "Микрофон включается только после запуска Voice."; } }
+            Toast { text: "Профиль сохранён."; tone: "ok"; }
+            Toast { text: "Нет сети."; tone: "warn"; }
+            Toast { text: "Установка не удалась."; tone: "danger"; }
+            Toast { text: "Доступно обновление."; tone: "info"; }
+            Collapse { open: true; VerticalLayout { Cap { text: "Раскрытый блок (Collapse)"; } } }
+            Divider { }
+            Scroll {
+                height: 90px;
+                content-height: 200px;
+                for i in 10: Text { y: i * 20px; height: 20px; x: 0; text: "Строка списка " + (i + 1); font-size: Theme.fs; color: Theme.text-main; }
+            }
+        }
+        Column {
+            Head { text: "Пустое состояние"; }
+            EmptyState {
+                icon: "folder-open"; title: "Папка не выбрана"; text: "Выберите папку с Wow.exe.";
+                HorizontalLayout { alignment: center; padding-top: 8px; Button { label: "Выбрать папку"; variant: "primary"; size: "lg"; } }
+            }
+            Head { text: "Значки"; }
+            Rectangle {
+                height: ceil(Icons.names.length / 12) * 30px;
+                for name[i] in Icons.names: Icon {
+                    x: mod(i, 12) * 30px;
+                    y: floor(i / 12) * 30px;
+                    name: name;
+                }
+            }
+        }
+    }
+}
+
+export component Gallery inherits Window {
+    title: "Kikita UI";
+    preferred-width: 1000px;
+    preferred-height: 760px;
+    default-font-family: Theme.font-sans;
+    default-font-size: Theme.fs;
+    background: Theme.bg-dialog;
+    in-out property <int> page;
+    property <float> theme-t: Theme.light ? 1.0 : 0.0;
+    animate theme-t { duration: Theme.dur; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+    changed theme-t => { Theme.t = self.theme-t; }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 12px;
+            Segmented {
+                size: "md";
+                horizontal-stretch: 1;
+                options: [{ label: "Кнопки и сообщения", no-count: true }, { label: "Поля и выбор", no-count: true }, { label: "Списки и меню", no-count: true }, { label: "Диалог и прочее", no-count: true }];
+                current: root.page;
+                chosen(i) => { root.page = i; }
+            }
+            Button { icon: Theme.light ? "moon" : "sun"; icon-only: true; tip: "Тема"; clicked => { Theme.light = !Theme.light; } }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if root.page == 0: Buttons { }
+            if root.page == 1: Fields { }
+            if root.page == 2: Lists { }
+            if root.page == 3: Overlays { }
+        }
+    }
+    TooltipLayer { x: 0; y: 0; width: 100%; height: 100%; }
+}

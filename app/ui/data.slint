@@ -1,0 +1,53 @@
+import { Row, TopData, SideData, Step, CardData, ModuleData, StartupData, LoginData, EventData, JournalRow, ToastRow, PackRow, LangRow, PathRow, VersionRow, GameRow, BatchData, UiLang, DialogData, WipeData, WipeRow } from "types.slint";
+
+export global AppData {
+    in property <[Row]> rows;
+    in property <TopData> top;
+    in property <BatchData> batch;
+    in property <[UiLang]> ui-langs;
+    in property <[GameRow]> games;
+    in property <[string]> lang-labels;
+    in property <bool> settings-open;
+    in property <bool> switch-off;
+    in property <string> switch-reason;
+    in property <string> client-names;
+    in property <SideData> side;
+    in property <[int]> counts: [0, 0, 0];
+    in property <CardData> card;
+    in property <[Step]> steps;
+    in property <[string]> notes;
+    in property <ModuleData> module;
+    in property <[string]> problems;
+    in property <StartupData> startup;
+    in property <LoginData> login;
+    in property <EventData> event;
+    in property <[JournalRow]> journal;
+    in property <int> journal-seq;
+    in property <[ToastRow]> toasts;
+    in property <[PathRow]> paths;
+    in property <[PathRow]> found;
+    in property <[PackRow]> packs;
+    in property <[LangRow]> langs;
+    in property <bool> speech-open;
+    in property <int> speech-cursor;
+    in property <[VersionRow]> versions;
+    in property <DialogData> dialog;
+    in property <WipeData> wipe;
+    in property <[WipeRow]> wipe-rows;
+    in property <string> app-version;
+    in property <bool> simulated;
+    in property <int> lang-mode; // 0 система, дальше номер в ui-langs + 1
+    in property <int> theme-mode; // 0 система, 1 светлая, 2 тёмная
+    in-out property <bool> detail; // узкое окно: открыта карточка
+    in-out property <bool> journal-open;
+    in-out property <bool> details; // «Подробности» в карточке раскрыты
+}
+
+export global Act {
+    // Действия без секретов: имя и параметр.
+    callback run(string, string);
+    // Своё имя игры: путь и имя.
+    callback rename(string, string);
+    // Пароль уходит одной передачей и сразу стирается из поля.
+    callback save-profile(string, string, string, string);
+}

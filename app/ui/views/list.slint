@@ -1,0 +1,130 @@
+import { Theme, Ui, Button, Collapse, Scroll, Segmented, ListRow, ListCursor } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+import { Row } from "../types.slint";
+
+component AddonRow inherits ListRow {
+    in property <Row> data;
+    x: 8px;
+    y: data.pos * 54px;
+    visible: data.shown;
+    opacity: data.shown ? 1 : 0;
+    animate y { duration: root.data.slide ? Theme.dur : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate opacity { duration: root.data.shown ? Theme.dur : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    name: data.name;
+    sub: data.sub;
+    icon: data.icon;
+    mark-icon: data.mark-icon;
+    mark-tone: data.mark-tone;
+    checkable: data.checkable;
+    checked: data.checked;
+    check-tip: data.checked ? Tr.t("mark.uncheck") : Tr.t("mark.check");
+    // что значит значок справа: состояние аддона или самой программы
+    mark-tip: data.icon == "logo"
+            ? Tr.t(data.mark-icon == "spinner" ? "mark.program-busy" : data.mark-icon == "alert" ? "mark.program-failed" : "mark.program-update")
+        : data.mark-icon == "spinner" ? Tr.t("mark.running")
+        : data.mark-icon == "alert" ? Tr.t(data.mark-tone == "danger" ? "mark.error" : "mark.revoked")
+        : data.mark-icon == "x-circle" ? Tr.t(data.mark-tone == "danger" ? "mark.unavailable" : "mark.not-here")
+        : data.mark-icon == "mic" ? Tr.t("mark.voice")
+        : data.mark-icon == "update" ? Tr.t("mark.update")
+        : data.mark-icon == "restore" ? Tr.t("mark.repair")
+        : data.mark-icon == "download" ? Tr.t("mark.missing")
+        : data.mark-icon == "gear" ? Tr.t("mark.login")
+        : data.mark-icon == "check-circle" ? Tr.t("mark.current")
+        : "";
+}
+
+export component ListPane inherits Rectangle {
+    background: Theme.bg-panel;
+    public function focus-list() { fs.focus(); }
+    function keep-cursor-visible() {
+        if (AppData.side.cursor >= 0) {
+            list.offset = clamp(list.offset, -AppData.side.cursor * 54px, -(AppData.side.cursor * 54px + 60px - list.height));
+            list.offset = clamp(list.offset, min(0px, list.height - AppData.side.count * 54px - 6px), 0px);
+        }
+    }
+    VerticalLayout {
+        Rectangle {
+            height: 48px;
+            Segmented {
+                x: 8px; y: 12px;
+                width: parent.width - 16px;
+                options: [
+                    { label: Tr.t("list.all"), count: AppData.counts[0] },
+                    { label: Tr.t("list.updates"), count: AppData.counts[1] },
+                    { label: Tr.t("list.missing"), count: AppData.counts[2] },
+                ];
+                current: AppData.side.filter;
+                still: AppData.side.cursor-still;
+                chosen(i) => { Act.run("filter", i); }
+            }
+        }
+        list := Scroll {
+            vertical-stretch: 1;
+            content-height: AppData.side.count * 54px + 6px;
+            fs := FocusScope {
+                x: 0; width: 0;
+                enabled: !Ui.modal && AppData.side.count > 0;
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if (e.text == Key.UpArrow) { Act.run(e.repeat ? "move-repeat" : "move", "-1"); root.keep-cursor-visible(); return accept; }
+                    if (e.text == Key.DownArrow) { Act.run(e.repeat ? "move-repeat" : "move", "1"); root.keep-cursor-visible(); return accept; }
+                    if (e.text == Key.Home) { Act.run("move", "-99"); root.keep-cursor-visible(); return accept; }
+                    if (e.text == Key.End) { Act.run("move", "99"); root.keep-cursor-visible(); return accept; }
+                    if (e.text == " ") { Act.run("toggle-current", ""); return accept; }
+                    if (e.text == Key.Return) { Act.run("open-current", ""); return accept; }
+                    return reject;
+                }
+            }
+            // подсветка выбора переезжает под строками
+            ListCursor {
+                x: 8px;
+                width: list.width - 16px;
+                y: max(0, AppData.side.cursor) * 54px;
+                visible: AppData.side.cursor >= 0;
+                animate y { duration: AppData.side.cursor-still ? 0ms : Theme.dur; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            }
+            for row[i] in AppData.rows: AddonRow {
+                width: list.width - 16px;
+                data: row;
+                selected: row.shown && row.pos == AppData.side.cursor;
+                selecting: AppData.side.selecting;
+                focused: fs.has-focus && Ui.keyboard && self.selected;
+                open => { fs.focus(); Act.run("open", row.id); }
+                toggle => { Act.run("toggle", row.id); }
+            }
+            if AppData.side.count == 0: Text {
+                x: 16px; y: 24px; width: list.width - 32px;
+                text: AppData.side.empty-text;
+                font-size: Theme.fs-sm;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        Collapse {
+            open: AppData.side.show-selbar;
+            still: AppData.side.cursor-still;
+            VerticalLayout {
+                Rectangle { height: 1px; background: Theme.border-subtle; }
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+                    Button {
+                        horizontal-stretch: 1;
+                        preferred-width: 200px;
+                        variant: "primary"; icon: "download"; label: AppData.side.sel-label;
+                        off: AppData.side.sel-off;
+                        tip: AppData.side.sel-off ? AppData.side.sel-reason : "";
+                        clicked => { Act.run("install-selected", ""); }
+                    }
+                    Button {
+                        variant: "ghost"; icon: "x"; icon-only: true; tip: Tr.t("list.clear");
+                        off: AppData.side.clear-off;
+                        clicked => { Act.run("clear-selection", ""); }
+                    }
+                }
+            }
+        }
+    }
+}

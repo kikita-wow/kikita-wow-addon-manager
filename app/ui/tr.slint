@@ -1,0 +1,6 @@
+// Переводы живут в lang/*.txt; Rust отдаёт строку по ключу, `rev` перечитывает все подписи при смене языка.
+export global Tr {
+    in property <int> rev;
+    pure callback get(int, string) -> string;
+    public pure function t(key: string) -> string { return self.get(self.rev, key); }
+}

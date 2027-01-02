@@ -1,0 +1,71 @@
+// Тело и кнопки окна удаления.
+import { Theme, Icon, Spinner, Press, Button, Check } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+
+export component WipeBody inherits VerticalLayout {
+    spacing: 10px;
+    if AppData.wipe.text != "": Text { text: AppData.wipe.text; font-size: Theme.fs; color: Theme.text-main; wrap: word-wrap; }
+    for row in AppData.wipe-rows: HorizontalLayout {
+        spacing: 8px;
+        if row.state != "": VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 16px; height: 16px;
+                if row.state == "done": Icon { name: "check"; size: 16px; color: Theme.ok; }
+                if row.state == "active": Spinner { size: 16px; color: Theme.accent-text; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: row.title; font-size: Theme.fs; font-weight: row.state == "wait" ? 400 : 600; color: row.state == "wait" ? Theme.text-muted : Theme.text-main; wrap: char-wrap; }
+            if row.detail != "": Text { text: row.detail; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+    if AppData.wipe.check: HorizontalLayout { alignment: start; Press {
+        width: line.preferred-width;
+        in-dialog: true;
+        ring-offset: 0px;
+        border-radius: Theme.radius-sm;
+        height: line.preferred-height;
+        accessible-role: AccessibleRole.checkbox;
+        accessible-label: Tr.t("wipe.with-settings");
+        accessible-checked: AppData.wipe.checked;
+        clicked => { Act.run("wipe-settings", ""); }
+        line := HorizontalLayout {
+            padding-top: 4px; padding-bottom: 4px;
+            spacing: 8px;
+            alignment: start;
+            VerticalLayout { alignment: center; Check { checked: AppData.wipe.checked; } }
+            Text { text: Tr.t("wipe.with-settings"); font-size: Theme.fs; color: Theme.text-main; vertical-alignment: center; }
+        }
+    } }
+    if AppData.wipe.note != "": Text { text: AppData.wipe.note; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; }
+}
+
+export component WipeActions inherits HorizontalLayout {
+    property <string> phase: AppData.wipe.phase;
+    spacing: 8px;
+    alignment: end;
+    if root.phase == "planning" || root.phase == "confirm" || root.phase == "waiting": Button {
+        in-dialog: true; label: Tr.t("dlg.cancel"); autofocus: true;
+        clicked => { Act.run("wipe-close", ""); }
+    }
+    if root.phase == "confirm": Button {
+        in-dialog: true; label: Tr.t("dlg.delete"); variant: "danger";
+        clicked => { Act.run("wipe-run", ""); }
+    }
+    if root.phase == "nothing" || root.phase == "blocked" || (root.phase == "partial" && !AppData.wipe.quit): Button {
+        in-dialog: true; label: Tr.t("wipe.close");
+        clicked => { Act.run("wipe-close", ""); }
+    }
+    if root.phase == "blocked" || (root.phase == "partial" && !AppData.wipe.quit): Button {
+        in-dialog: true; label: Tr.t("card.retry"); icon: "refresh"; variant: "primary"; autofocus: true;
+        clicked => { Act.run("wipe-run", ""); }
+    }
+    if root.phase == "done" || (root.phase == "partial" && AppData.wipe.quit): Button {
+        in-dialog: true; label: Tr.t(AppData.wipe.quit ? "wipe.quit" : "card.done"); variant: "primary"; autofocus: true;
+        clicked => { Act.run("wipe-close", ""); }
+    }
+}

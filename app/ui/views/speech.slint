@@ -1,0 +1,132 @@
+import { Theme, Ui, Icon, Button, Progress, Collapse, Scroll, Dropdown, MenuFrame, OptionRow } from "@kit";
+import { Tr } from "../tr.slint";
+import { AppData, Act } from "../data.slint";
+
+component Select inherits Dropdown {
+    focus-key: "speech";
+    text: AppData.module.speech-name;
+    open: AppData.speech-open;
+    accessible-label: Tr.t("speech.label");
+    clicked => { Act.run("speech-menu", ""); }
+    // место списка запоминается при открытии любым способом
+    changed open => {
+        if (self.open) {
+            Ui.anchor-x = self.absolute-position.x;
+            Ui.anchor-y = self.absolute-position.y;
+            Ui.anchor-width = self.width;
+        }
+    }
+}
+
+// Язык речи: выбор, ход загрузки, обновление модели и скачанные наборы.
+export component SpeechSection inherits VerticalLayout {
+    in property <bool> tiny;
+    if AppData.module.installed: VerticalLayout {
+        padding-top: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: Tr.t("speech.label"); font-size: Theme.fs; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; }
+            Select { width: root.tiny ? 180px : 240px; disabled: AppData.module.speech-off; tip: AppData.module.speech-reason; }
+        }
+        Collapse {
+            open: AppData.module.speech-off && AppData.module.speech-reason != "" && !AppData.module.dl;
+            still: AppData.card.still;
+            VerticalLayout { padding-top: 6px; Text { text: AppData.module.speech-reason; font-size: Theme.fs-sm; color: Theme.text-muted; wrap: word-wrap; } }
+        }
+        Collapse {
+            open: AppData.module.dl;
+            still: AppData.card.still;
+            VerticalLayout {
+                padding-top: 10px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: AppData.module.dl-text; font-size: Theme.fs-sm; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                    Button { label: Tr.t("banner.cancel"); size: "sm"; variant: "ghost"; clicked => { Act.run("speech-cancel", ""); } }
+                }
+                if AppData.module.dl-percent >= 0: Progress { value: AppData.module.dl-percent; still: AppData.card.still; }
+                Text { text: AppData.module.dl-stats; font-size: Theme.fs-sm; font-family: Theme.font-mono; color: Theme.text-muted; wrap: word-wrap; }
+            }
+        }
+        Collapse {
+            open: AppData.module.update != "";
+            still: AppData.card.still;
+            VerticalLayout {
+                padding-top: 10px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout { alignment: center; Icon { name: "info"; color: Theme.accent-text; } }
+                    Text { text: AppData.module.update; font-size: Theme.fs-sm; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                    if AppData.module.update-button: Button {
+                        label: Tr.t("speech.update-button"); size: "sm";
+                        off: AppData.module.update-off; tip: self.off ? AppData.module.update-reason : "";
+                        clicked => { Act.run("install", ""); }
+                    }
+                }
+            }
+        }
+        for pack in AppData.packs: HorizontalLayout {
+            padding-top: 6px;
+            spacing: 8px;
+            Text { text: pack.text; font-size: Theme.fs-sm; color: Theme.text-muted; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+            Button {
+                label: Tr.t("speech.remove"); size: "sm"; variant: "danger"; focus-key: "pack" + pack.id;
+                off: pack.off; tip: self.off ? pack.reason : "";
+                clicked => { Act.run("confirm", "pack:" + pack.id); }
+            }
+        }
+    }
+}
+
+// Список языков поверх окна: стрелки, Home/End, Enter, буква — быстрый переход, Escape.
+export component SpeechList inherits Rectangle {
+    property <int> cursor: AppData.speech-cursor;
+    property <length> line: 28px;
+    property <length> below: self.height - Ui.anchor-y - Theme.ctrl-h - 12px;
+    property <length> list-height: min(AppData.langs.length * line + 8px, max(below, min(320px, Ui.anchor-y - 48px)), 320px);
+    function reveal() {
+        if (root.cursor * root.line + scroll.offset < 0px) { scroll.offset = -root.cursor * root.line; }
+        if ((root.cursor + 1) * root.line + scroll.offset > scroll.height) { scroll.offset = scroll.height - (root.cursor + 1) * root.line; }
+    }
+    changed cursor => { self.reveal(); }
+    TouchArea { clicked => { Act.run("escape", ""); } }
+    FocusScope {
+        x: min(Ui.anchor-x, root.width - self.width - 8px);
+        y: root.below >= root.list-height ? Ui.anchor-y + Theme.ctrl-h + 4px : Ui.anchor-y - root.list-height - 4px;
+        width: max(Ui.anchor-width, 260px);
+        height: root.list-height;
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { Act.run("speech-key", "1"); return accept; }
+            if (e.text == Key.UpArrow) { Act.run("speech-key", "-1"); return accept; }
+            if (e.text == Key.PageDown) { Act.run("speech-key", "8"); return accept; }
+            if (e.text == Key.PageUp) { Act.run("speech-key", "-8"); return accept; }
+            if (e.text == Key.Home) { Act.run("speech-key", "-99"); return accept; }
+            if (e.text == Key.End) { Act.run("speech-key", "99"); return accept; }
+            if (e.text == Key.Return || e.text == " ") { Act.run("speech-pick", ""); return accept; }
+            if (e.text == Key.Escape) { return reject; }
+            if (e.text == Key.Tab || e.text == Key.Backtab) { Act.run("escape", ""); return accept; }
+            Act.run("speech-jump", e.text);
+            return accept;
+        }
+        MenuFrame {
+            scroll := Scroll {
+                x: 4px; y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                content-height: AppData.langs.length * root.line;
+                init => { root.reveal(); }
+                for lang[i] in AppData.langs: OptionRow {
+                    y: i * root.line;
+                    height: root.line;
+                    width: scroll.width;
+                    label: lang.name;
+                    note: lang.note;
+                    checked: lang.active;
+                    cursor: i == root.cursor;
+                    clicked => { Act.run("speech-pick", lang.code); }
+                }
+            }
+        }
+    }
+}
